@@ -1,104 +1,105 @@
 # Guía de CI/CD para AttendanceSystem
 
-Este documento describe la arquitectura y operación del proceso de **Integración Continua (CI)** y **Entrega Continua (CD)** implementado con **GitHub Actions**.
+Este documento describe la arquitectura, quality gates y operación del proceso de **Integración Continua (CI)**, **Pruebas de Mutación**, **Seguridad SAST** y **Entrega Continua (CD)** implementado con **GitHub Actions**.
 
 ---
 
 ## 1. Visión General del Pipeline
 
-El flujo de CI/CD está dividido en dos workflows principales ubicados en `.github/workflows/`:
+El flujo está organizado en cuatro workflows en `.github/workflows/` y mantenimiento automático con Dependabot:
 
-1. **`ci.yml` (Integración Continua)**: Valida la calidad, compilación y pruebas de cada cambio de código.
-2. **`release.yml` (Entrega/Despliegue Continuo)**: Automatiza la compilación de binarios (`win-x64` y `win-x86`), descarga de prerrequisitos, generación del instalador con Inno Setup y publicación del Release en GitHub.
+1. **`ci.yml` (Integración Continua & Quality Gate)**: Valida seguridad NuGet (`NuGetAudit`), formato bloqueante (`dotnet format`), compilación Release, suite completa de pruebas en Windows, pruebas relacionales/concurrencia contra PostgreSQL 16 real, y cobertura combinada **≥ 80%**. Además es reutilizable (`workflow_call`) por `release.yml`.
+2. **`mutation.yml` (Pruebas de Mutación con Stryker.NET)**: Ejecuta mutación incremental (`--since`) en Pull Requests que toquen `src/Core/**` y mutación completa semanal sobre `Domain` y `Application`.
+3. **`codeql.yml` (Seguridad SAST)**: Análisis estático de vulnerabilidades C# con CodeQL en PRs, `main`/`develop` y semanalmente.
+4. **`release.yml` (Entrega Continua / Releases)**: Exige el gate completo de `ci.yml` (incluyendo PostgreSQL y cobertura ≥ 80%), valida SemVer y consistencia con `Directory.Build.props`, verifica firmas Authenticode de prerrequisitos, compila el instalador Inno Setup y publica el Release con `SHA256SUMS.txt`.
+5. **`.github/dependabot.yml`**: PRs semanales automáticos para actualizar paquetes NuGet y GitHub Actions.
 
 ---
 
-## 2. Flujo de Integración Continua (CI)
+## 2. Flujo de Integración Continua (`ci.yml`)
 
 ### Disparadores
-- Cualquier `push` a las ramas `main`, `develop`, `release/**`, `feature/**`, `fix/**`.
-- Cualquier `pull_request` dirigido a `main` o `develop`.
-- Ejecución manual desde la pestaña **Actions** en GitHub (`workflow_dispatch`).
+- `push` a `main`, `develop`, `release/**`, `feature/**`, `fix/**`.
+- `pull_request` hacia `main` o `develop`.
+- `workflow_dispatch` (manual) y `workflow_call` (invocado por `release.yml`).
 
-### Pasos que ejecuta:
-1. **Entorno**: Se ejecuta en un runner `windows-latest` para dar soporte a componentes Windows Desktop (.NET 10 + WPF SDK).
-2. **Setup .NET 10**: Configura el SDK oficial de .NET 10.
-3. **Cache NuGet**: Guarda en caché los paquetes descargados para acelerar las ejecuciones.
-4. **Restauración y Compilación**: Compila la solución completa `AttendanceSystem.sln` en modo `Release`.
-5. **Formato de Código**: Verifica que el código cumpla con las reglas de estilo de `dotnet format`.
-6. **Ejecución de Pruebas Unitarias**: Ejecuta los proyectos de pruebas:
-   - `AttendanceSystem.Domain.UnitTests`
-   - `AttendanceSystem.Application.UnitTests`
-   - `AttendanceSystem.Infrastructure.Tests`
-7. **Cobertura y Reportes**: Recolecta cobertura mediante Coverlet (`XPlat Code Coverage`) y sube los resultados `.trx` como artefactos descargables.
+### Jobs y Quality Gates
+1. **`build-and-test` (`windows-latest`, timeout 25 min)**:
+   - SDK fijado vía [global.json](../global.json).
+   - **Auditoría NuGet bloqueante**: configurada en [Directory.Build.props](../Directory.Build.props) (`NuGetAudit=true`, `NuGetAuditMode=all`, `NuGetAuditLevel=high`, `WarningsAsErrors=NU1903;NU1904`). Cualquier CVE High o Critical (directo o transitivo) detiene el pipeline.
+   - **Formato bloqueante**: `dotnet format AttendanceSystem.sln --verify-no-changes --no-restore`.
+   - **Compilación Release** y ejecución de todos los proyectos de pruebas (`Domain`, `Application`, `Infrastructure`, `Blazor`, `WPF`, `ZKTeco`, `ZKTeco.Service`) con recolección Coverlet ([tests/coverlet.runsettings](../tests/coverlet.runsettings)).
+2. **`postgres-relational-tests` (`ubuntu-latest`, timeout 20 min)**:
+   - Levanta PostgreSQL 16 real e instala `postgresql-client-16` (`pg_dump`/`pg_restore`/`psql` v16).
+   - Ejecuta `AttendanceSystem.Infrastructure.Tests` con `REQUIRE_POSTGRES_TESTS=true` y recolección Coverlet.
+3. **`coverage-quality-gate` (`ubuntu-latest`, timeout 10 min)**:
+   - Fusiona los reportes Cobertura de Windows + PostgreSQL usando `dotnet reportgenerator` (instalado vía [dotnet-tools.json](../dotnet-tools.json)).
+   - Publica la tabla resumen en el **Job Summary** de GitHub Actions y sube el reporte HTML como artifact.
+   - **Bloquea el pipeline si la cobertura combinada de líneas es inferior al 80.0%**.
 
 ---
 
-## 3. Flujo de Entrega Continua y Releases (CD)
+## 3. Pruebas de Mutación (`mutation.yml` + Stryker.NET)
+
+Las configuraciones están en [tests/stryker-domain.json](../tests/stryker-domain.json) y [tests/stryker-application.json](../tests/stryker-application.json):
+- **En Pull Requests**: corre en `ubuntu-latest` en modo incremental (`--since:origin/<base_branch>`), mutando únicamente el código modificado en el PR.
+- **Semanal / Manual**: corre mutación completa sobre `AttendanceSystem.Domain` y `AttendanceSystem.Application` y sube los reportes HTML como artifacts (30 días de retención).
+- **Umbrales**: `high: 80`, `low: 60`, `break: 60` (umbral inicial pensado para subirse progresivamente a 70 → 75 → 80 conforme se eliminen mutantes sobrevivientes).
+
+### Ejecutar Stryker.NET localmente
+```bash
+dotnet tool restore
+# Mutación completa de Domain
+(cd tests/AttendanceSystem.Domain.UnitTests && dotnet stryker --config-file ../stryker-domain.json)
+# Mutación incremental de Application contra main (rápida antes de abrir un PR)
+(cd tests/AttendanceSystem.Application.UnitTests && dotnet stryker --config-file ../stryker-application.json --since:main)
+```
+
+---
+
+## 4. Flujo de Releases (`release.yml`)
 
 ### Disparadores
-- **Creación de Tags de versión**: Al hacer push de un tag con formato `v*.*.*` (ej. `v2.2.0`).
-- **Ejecución manual**: Desde GitHub Actions > `CD - Build & Publish Release`, indicando la versión deseada y si es *Draft* o *Pre-release*.
+- Push de un tag SemVer: `v*.*.*` o `v*.*.*-*` (ej. `v2.3.4`, `v2.4.0-rc.1`).
+- Ejecución manual (`workflow_dispatch`) con versión opcional, flag `is_prerelease` y `is_draft`.
 
-### Pasos que ejecuta:
-1. **Compilación de la Suite**:
-   - `AttendanceSystem.Blazor.Server`: Compilado como autocontenido `win-x64`.
-   - `AttendanceSystem.ZKTeco.Service`: Compilado como autocontenido `win-x86` con `PublishSingleFile=false`.
-   - DLLs del SDK ZKTeco: Copiadas y validadas en la raíz del servicio.
-2. **Descarga de Prerrequisitos**:
-   - Ejecuta `Deploy/Download-Prerequisites.ps1` para descargar de forma silenciosa el instalador de **PostgreSQL 16** y el **ASP.NET Core Hosting Bundle** de Microsoft.
-3. **Compilación del Instalador Inno Setup**:
-   - Inno Setup se instala automáticamente en el runner Windows vía Chocolatey.
-   - Ejecuta `ISCC.exe` inyectando la versión dinámica `/DMyAppVersion=X.Y.Z`.
-   - Genera `AttendanceSystem_Setup_vX.Y.Z.exe`.
-4. **Empaquetado Portable**:
-   - Genera archivos `.zip` independientes para Web y Servicio.
-5. **Publicación en GitHub Releases**:
-   - Crea el release en GitHub con notas automáticas y adjunta los binarios para descarga directa.
+### Controles de seguridad e integridad
+1. **Gate previo obligatorio (`verify`)**: llama a `ci.yml` completo (Windows + PostgreSQL 16 + cobertura ≥ 80%).
+2. **Validación SemVer y consistencia**: valida formato estricto y exige que el tag coincida con `<Version>` en [Directory.Build.props](../Directory.Build.props).
+3. **Compilación con versión explícita**: [Prepare-Release.ps1](../Prepare-Release.ps1) inyecta `-Version` en Web (`win-x64`), Desktop WPF (`win-x64`) y Servicio ZKTeco (`win-x86`), verifica archivos críticos y limpia posibles `appsettings.json` locales.
+4. **Verificación Authenticode**: [Deploy/Download-Prerequisites.ps1](../Deploy/Download-Prerequisites.ps1) valida la firma digital de EnterpriseDB (`postgresql-installer.exe`) y Microsoft Corporation (`dotnet-hosting.exe`).
+5. **Integridad de artefactos**: genera y adjunta `SHA256SUMS.txt` junto con el instalador `.exe` y los paquetes portables `.zip`.
 
 ---
 
-## 4. Guía Paso a Paso: Cómo Publicar una Nueva Versión
+## 5. Reglas de Protección de Ramas Recomendadas (GitHub)
 
-### Opción A: Mediante Git Tag (Recomendada)
-1. Actualiza la versión en [Directory.Build.props](../Directory.Build.props) si es necesario.
-2. Haz commit y merge de tus cambios a la rama `main`.
-3. Crea y sube el tag correspondiente:
-   ```bash
-   git tag v2.2.0
-   git push origin v2.2.0
-   ```
-4. El workflow `release.yml` iniciará automáticamente. Al terminar, la nueva versión estará disponible en la sección **Releases** del repositorio con su instalador `.exe`.
-
-### Opción B: Ejecución Manual desde GitHub UI
-1. Ve a la pestaña **Actions** en el repositorio GitHub.
-2. Selecciona el workflow **CD - Build & Publish Release**.
-3. Haz clic en **Run workflow**.
-4. Ingresa la versión (ej. `2.2.0`) y haz clic en **Run workflow**.
-
----
-
-## 5. Recomendaciones de Buenas Prácticas
-
-### Protección de Ramas (Branch Protection Rules)
-Para asegurar que ningún código roto entre a producción, se recomienda configurar las siguientes reglas en GitHub (**Settings > Branches > Branch protection rules** para `main` y `develop`):
-- ✅ **Require a pull request before merging**: Exigir revisión antes de integrar.
+En **Settings > Branches > Branch protection rules** para `main` y `develop`:
+- ✅ **Require a pull request before merging**
 - ✅ **Require status checks to pass before merging**:
-  - Seleccionar el check `Build & Run Tests` del workflow de CI.
-- ✅ **Require branches to be up to date before merging**.
-- ❌ No permitir push directo a `main`.
+  - `Build & Run Tests`
+  - `PostgreSQL Relational & Concurrency Tests`
+  - `Coverage Quality Gate (>= 80%)`
+  - `Analyze (C#)`
+  - *(Opcional/progresivo)* `Stryker.NET (domain)` y `Stryker.NET (application)`
+- ✅ **Require branches to be up to date before merging**
+- ❌ Deshabilitar force-push y push directo a `main`.
 
 ---
 
-## 6. Scripts Auxiliares Locales
+## 6. Comandos Locales Útiles
 
-- [`Prepare-Release.ps1`](../Prepare-Release.ps1):
-  Compila y organiza los artefactos en local:
-  ```powershell
-  .\Prepare-Release.ps1 -Configuration Release -OutputDir ".\Release"
-  ```
-- [`Deploy/Download-Prerequisites.ps1`](../Deploy/Download-Prerequisites.ps1):
-  Descarga PostgreSQL y el Hosting Bundle para poder compilar el instalador Inno Setup localmente sin descargas manuales:
-  ```powershell
-  .\Deploy\Download-Prerequisites.ps1
-  ```
+```bash
+# Restaurar herramientas locales (ReportGenerator y Stryker.NET)
+dotnet tool restore
+
+# Corregir formato antes de hacer commit (evita fallo en CI)
+dotnet format whitespace AttendanceSystem.sln
+
+# Verificar formato exactamente como en CI
+dotnet format whitespace AttendanceSystem.sln --verify-no-changes --no-restore
+
+# Generar reporte de cobertura local combinado
+dotnet test AttendanceSystem.sln -c Release --settings tests/coverlet.runsettings --collect:"XPlat Code Coverage" --results-directory ./TestResults
+dotnet reportgenerator -reports:"./TestResults/**/coverage.cobertura.xml" -targetdir:"./coverage-report" -reporttypes:"Html;TextSummary"
+```

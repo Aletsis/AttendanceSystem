@@ -134,3 +134,8 @@ scratch/*.*
 .initial_admin_credentials.txt
 # Proyecto temporal que genera la compilación de WPF
 *_wpftmp.csproj
+
+# Stryker.NET & ReportGenerator outputs
+StrykerOutput/
+coverage-report/
+coverage-raw/

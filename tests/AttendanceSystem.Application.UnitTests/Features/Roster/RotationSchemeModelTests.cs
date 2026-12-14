@@ -15,7 +15,9 @@ public class RotationSchemeModelTests
         var model = new RotationSchemeModel
         {
             SchemeType = RotationSchemeType.Rotativo2x8,
-            Shift1 = First, Shift2 = Second, BaseShift = Base,
+            Shift1 = First,
+            Shift2 = Second,
+            BaseShift = Base,
             SelectedFixedRestDays = new HashSet<DayOfWeek> { DayOfWeek.Saturday, DayOfWeek.Sunday }
         };
 

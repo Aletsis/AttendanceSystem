@@ -1,4 +1,4 @@
-# Script para descargar automáticamente los instaladores de terceros requeridos por Inno Setup
+﻿# Script para descargar automáticamente los instaladores de terceros requeridos por Inno Setup
 param(
     [string]$DeployDir = "$PSScriptRoot",
     [switch]$Force = $false
@@ -92,6 +92,26 @@ function Download-FileWithRetry {
     }
 }
 
+function Assert-AuthenticodeSignature {
+    param(
+        [Parameter(Mandatory=$true)][string]$FilePath,
+        [Parameter(Mandatory=$true)][string]$ExpectedPublisherPattern
+    )
+
+    $sig = Get-AuthenticodeSignature -FilePath $FilePath
+    if ($sig.Status -ne 'Valid') {
+        throw "ERROR DE SEGURIDAD: La firma Authenticode de '$FilePath' no es válida (Status: $($sig.Status), Message: $($sig.StatusMessage))."
+    }
+
+    $subject = $sig.SignerCertificate.Subject
+    if ($subject -notmatch $ExpectedPublisherPattern) {
+        throw "ERROR DE SEGURIDAD: El firmante de '$FilePath' ('$subject') no coincide con el patrón esperado '$ExpectedPublisherPattern'."
+    }
+
+    $hash = (Get-FileHash -Path $FilePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    Write-Host "Firma Authenticode verificada para '$(Split-Path -Leaf $FilePath)' (Publisher: $subject | SHA256: $hash)" -ForegroundColor Green
+}
+
 # 1. Descargar PostgreSQL 16.x x64 si no existe
 if (-not (Test-Path $PostgresTarget) -or $Force -or ((Get-Item $PostgresTarget -ErrorAction SilentlyContinue).Length -lt 10MB)) {
     Write-Host "Descargando instalador de PostgreSQL 16.x..." -ForegroundColor Cyan
@@ -103,6 +123,7 @@ if (-not (Test-Path $PostgresTarget) -or $Force -or ((Get-Item $PostgresTarget -
 } else {
     Write-Host "PostgreSQL installer ya existe y es válido en $PostgresTarget" -ForegroundColor Yellow
 }
+Assert-AuthenticodeSignature -FilePath $PostgresTarget -ExpectedPublisherPattern "EnterpriseDB"
 
 # 2. Descargar ASP.NET Core Hosting Bundle de la misma versión mayor de .NET que la app (si falta o es de otra versión)
 # setup_script.iss verifica al compilar que coincida con Release\Web; aquí se toma del TargetFramework del proyecto web.
@@ -133,5 +154,6 @@ if ($Force -or $currentMajor -ne $DotNetMajor -or ((Get-Item $DotNetTarget -Erro
 } else {
     Write-Host "ASP.NET Core Hosting Bundle $((Get-Item $DotNetTarget).VersionInfo.ProductVersion) ya existe y es válido en $DotNetTarget" -ForegroundColor Yellow
 }
+Assert-AuthenticodeSignature -FilePath $DotNetTarget -ExpectedPublisherPattern "Microsoft Corporation"
 
 Write-Host "Todos los prerrequisitos están listos en $DeployDir." -ForegroundColor Green

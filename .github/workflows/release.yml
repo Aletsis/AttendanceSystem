@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Versión del release (ej. 2.1.7)'
+        description: 'Versión del release (ej. 2.3.4)'
         required: false
         default: ''
       is_prerelease:
@@ -23,10 +23,23 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  # Exige el gate completo de CI antes de empaquetar o publicar un release:
+  # build Release, NuGetAudit, dotnet format, suite Windows, pruebas PostgreSQL 16 y cobertura >= 80%.
+  verify:
+    name: Quality Gate (CI + PostgreSQL + Coverage >= 80%)
+    uses: ./.github/workflows/ci.yml
+
   release:
     name: Build Installer & Publish Release
+    needs:
+      - verify
     runs-on: windows-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout Code
@@ -34,27 +47,47 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Determine Version
+      - name: Determine & Validate Version
         id: get_version
         shell: pwsh
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
-          $rawVersion = "${{ github.event.inputs.version }}"
+          $rawVersion = $env:INPUT_VERSION
           if ([string]::IsNullOrWhiteSpace($rawVersion)) {
-            $tag = "${{ github.ref_name }}"
-            if ($tag -match '^v?(.+)$') {
+            if ($env:REF_TYPE -eq 'tag' -and $env:REF_NAME -match '^v(.+)$') {
               $rawVersion = $Matches[1]
             } else {
-              $rawVersion = "2.1.6"
+              # Leer versión base desde Directory.Build.props cuando se ejecuta manualmente sin input
+              [xml]$props = Get-Content -Path "Directory.Build.props" -Raw
+              $rawVersion = ($props.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
             }
           }
+
+          if ([string]::IsNullOrWhiteSpace($rawVersion) -or $rawVersion -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+            Write-Error "Versión inválida o vacía: '$rawVersion'. Debe cumplir SemVer (ej. 2.3.4 o 2.4.0-rc.1)."
+            exit 1
+          }
+
+          # Verificar consistencia con Directory.Build.props cuando el disparo es por Git tag
+          [xml]$buildProps = Get-Content -Path "Directory.Build.props" -Raw
+          $propsVersion = ($buildProps.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+          $baseSemVer = ($rawVersion -split '-')[0]
+          if ($env:REF_TYPE -eq 'tag' -and $propsVersion -ne $baseSemVer) {
+            Write-Error "Desincronización de versión: el tag es 'v$rawVersion' pero Directory.Build.props tiene '<Version>$propsVersion</Version>'."
+            exit 1
+          }
+
           Write-Host "Releasing version: $rawVersion"
           "VERSION=$rawVersion" >> $env:GITHUB_ENV
           "version=$rawVersion" >> $env:GITHUB_OUTPUT
 
-      - name: Setup .NET 10 SDK
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       - name: Cache NuGet packages
         uses: actions/cache@v4
@@ -64,26 +97,30 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-nuget-
 
-      - name: Restore Dependencies
+      - name: Restore Dependencies & NuGet Audit
         run: dotnet restore AttendanceSystem.sln
 
-      - name: Run Quality Gate Tests
-        run: dotnet test AttendanceSystem.sln -c Release --no-restore --verbosity normal
-
-      - name: Prepare Release Binaries (Web & Service)
+      - name: Prepare Release Binaries (Web, Desktop & Service)
         shell: pwsh
         run: |
-          .\Prepare-Release.ps1 -Configuration Release -OutputDir ".\Release"
+          .\Prepare-Release.ps1 -Configuration Release -OutputDir ".\Release" -Version "$env:VERSION"
 
-      - name: Download Third-Party Prerequisites (PostgreSQL & .NET Hosting)
+      - name: Download & Verify Third-Party Prerequisites (PostgreSQL & .NET Hosting)
         shell: pwsh
         run: |
           .\Deploy\Download-Prerequisites.ps1 -DeployDir ".\Deploy"
 
-      - name: Install Inno Setup
+      - name: Ensure Inno Setup is Installed
         shell: pwsh
         run: |
-          choco install innosetup --no-progress -y
+          $isccPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $isccPath)) {
+            choco install innosetup --no-progress --limit-output -y
+          }
+          if (-not (Test-Path $isccPath) -and -not (Get-Command "iscc.exe" -ErrorAction SilentlyContinue)) {
+            Write-Error "No se pudo encontrar ISCC.exe tras instalar Inno Setup."
+            exit 1
+          }
 
       - name: Compile Inno Setup Installer
         shell: pwsh
@@ -92,43 +129,70 @@ jobs:
           if (-not (Test-Path $isccPath)) {
             $isccPath = "iscc.exe"
           }
-          Write-Host "Compilando instalador para versión ${{ env.VERSION }}..."
-          & $isccPath "/DMyAppVersion=${{ env.VERSION }}" "Deploy\setup_script.iss"
+          Write-Host "Compilando instalador para versión $env:VERSION..."
+          & $isccPath "/DMyAppVersion=$env:VERSION" "Deploy\setup_script.iss"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "ISCC.exe falló con código de salida $LASTEXITCODE."
+            exit 1
+          }
 
-      - name: Package Portable Zips & Rename Installer
+      - name: Package Portable Zips, Rename Installer & Generate SHA256SUMS
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Path ".\Artifacts" | Out-Null
-          
+          $ver = $env:VERSION
+          New-Item -ItemType Directory -Path ".\Artifacts" -Force | Out-Null
+
           # Renombrar instalador con versión
           if (Test-Path ".\Output\AttendanceSystem_Setup.exe") {
-            Copy-Item ".\Output\AttendanceSystem_Setup.exe" ".\Artifacts\AttendanceSystem_Setup_v${{ env.VERSION }}.exe" -Force
+            Copy-Item ".\Output\AttendanceSystem_Setup.exe" ".\Artifacts\AttendanceSystem_Setup_v$ver.exe" -Force
           } else {
             Write-Error "No se encontró el instalador generado en .\Output\AttendanceSystem_Setup.exe"
             exit 1
           }
 
           # Crear paquetes portables ZIP para Web, Escritorio y Service
-          Compress-Archive -Path ".\Release\Web\*" -DestinationPath ".\Artifacts\AttendanceSystem_Web_v${{ env.VERSION }}.zip" -Force
-          Compress-Archive -Path ".\Release\Desktop\*" -DestinationPath ".\Artifacts\AttendanceSystem_Desktop_v${{ env.VERSION }}.zip" -Force
-          Compress-Archive -Path ".\Release\Service\*" -DestinationPath ".\Artifacts\AttendanceSystem_ZKTecoService_v${{ env.VERSION }}.zip" -Force
+          Compress-Archive -Path ".\Release\Web\*" -DestinationPath ".\Artifacts\AttendanceSystem_Web_v$ver.zip" -Force
+          Compress-Archive -Path ".\Release\Desktop\*" -DestinationPath ".\Artifacts\AttendanceSystem_Desktop_v$ver.zip" -Force
+          Compress-Archive -Path ".\Release\Service\*" -DestinationPath ".\Artifacts\AttendanceSystem_ZKTecoService_v$ver.zip" -Force
+
+          # Generar archivo de integridad SHA256SUMS.txt
+          $checksumLines = Get-ChildItem ".\Artifacts" -File | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          }
+          $checksumLines | Set-Content -Path ".\Artifacts\SHA256SUMS.txt" -Encoding utf8
 
           Write-Host "Artefactos generados:"
           Get-ChildItem ".\Artifacts" | Select-Object Name, Length
+          Write-Host "`nSHA256SUMS.txt:"
+          Get-Content ".\Artifacts\SHA256SUMS.txt"
+
+      - name: Upload Release Artifacts (Backup)
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-artifacts-v${{ env.VERSION }}
+          path: ./Artifacts
+          retention-days: 30
 
       - name: Generate Changelog & Release Notes
         id: release_notes
         shell: pwsh
         run: |
-          $ver = "${{ env.VERSION }}"
+          $ver = $env:VERSION
           $content = @(
             "## AttendanceSystem v$ver"
             ""
             "### 📦 Instalador y Paquetes de Despliegue"
-            "- **Instalador Todo-en-Uno**: AttendanceSystem_Setup_v${ver}.exe (sitio web Blazor en IIS y/o programa de escritorio WPF, Servicio ZKTeco x86 con SDK COM, PostgreSQL y configuraciones automáticas)."
-            "- **Paquete Web Portable**: AttendanceSystem_Web_v${ver}.zip"
-            "- **Paquete Escritorio Portable**: AttendanceSystem_Desktop_v${ver}.zip"
-            "- **Paquete Servicio Portable**: AttendanceSystem_ZKTecoService_v${ver}.zip"
+            "- **Instalador Todo-en-Uno**: ``AttendanceSystem_Setup_v$ver.exe`` (sitio web Blazor en IIS y/o programa de escritorio WPF, Servicio ZKTeco x86 con SDK COM, PostgreSQL y configuraciones automáticas)."
+            "- **Paquete Web Portable**: ``AttendanceSystem_Web_v$ver.zip``"
+            "- **Paquete Escritorio Portable**: ``AttendanceSystem_Desktop_v$ver.zip``"
+            "- **Paquete Servicio Portable**: ``AttendanceSystem_ZKTecoService_v$ver.zip``"
+            "- **Verificación de Integridad**: ``SHA256SUMS.txt``"
+            ""
+            "### 🔒 Verificación SHA-256 (PowerShell)"
+            '```powershell'
+            "Get-FileHash .\AttendanceSystem_Setup_v$ver.exe -Algorithm SHA256"
+            '```'
             ""
             "### 🚀 Registro de Cambios"
             "Revisa los commits incluidos en esta versión en la rama principal."
@@ -149,4 +213,5 @@ jobs:
             ./Artifacts/AttendanceSystem_Web_v${{ env.VERSION }}.zip
             ./Artifacts/AttendanceSystem_Desktop_v${{ env.VERSION }}.zip
             ./Artifacts/AttendanceSystem_ZKTecoService_v${{ env.VERSION }}.zip
+            ./Artifacts/SHA256SUMS.txt
           generate_release_notes: true

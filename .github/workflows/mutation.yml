@@ -1,0 +1,126 @@
+name: Mutation Testing (Stryker.NET)
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'src/Core/**'
+      - 'tests/AttendanceSystem.Domain.UnitTests/**'
+      - 'tests/AttendanceSystem.Application.UnitTests/**'
+      - 'tests/stryker-*.json'
+      - '.github/workflows/mutation.yml'
+  schedule:
+    # Corrida completa semanal los domingos a las 03:00 UTC
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Proyecto objetivo para mutación'
+        type: choice
+        default: all
+        options:
+          - all
+          - domain
+          - application
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  mutate:
+    name: Stryker.NET (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: domain
+            test_dir: tests/AttendanceSystem.Domain.UnitTests
+          - target: application
+            test_dir: tests/AttendanceSystem.Application.UnitTests
+
+    steps:
+      - name: Skip Non-Selected Target (Manual Dispatch)
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.target != 'all' && github.event.inputs.target != matrix.target
+        run: |
+          echo "Omitiendo ${{ matrix.target }} (objetivo seleccionado: ${{ github.event.inputs.target }})."
+
+      - name: Checkout Code
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == matrix.target
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET SDK
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == matrix.target
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == matrix.target
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'dotnet-tools.json') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Restore Dependencies & Local Tools
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == matrix.target
+        run: |
+          dotnet restore "${{ matrix.test_dir }}"
+          dotnet tool restore
+
+      - name: Run Stryker.NET (PR Incremental Diff)
+        if: github.event_name == 'pull_request'
+        working-directory: ${{ matrix.test_dir }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          TARGET: ${{ matrix.target }}
+          OUT_DIR: ${{ github.workspace }}/StrykerOutput/${{ matrix.target }}
+        run: |
+          dotnet stryker \
+            --config-file "../stryker-${TARGET}.json" \
+            --since:"origin/${BASE_REF}" \
+            --output "${OUT_DIR}"
+
+      - name: Run Stryker.NET (Full Run)
+        if: (github.event_name == 'schedule') || (github.event_name == 'workflow_dispatch' && (github.event.inputs.target == 'all' || github.event.inputs.target == matrix.target))
+        working-directory: ${{ matrix.test_dir }}
+        env:
+          TARGET: ${{ matrix.target }}
+          OUT_DIR: ${{ github.workspace }}/StrykerOutput/${{ matrix.target }}
+        run: |
+          dotnet stryker \
+            --config-file "../stryker-${TARGET}.json" \
+            --output "${OUT_DIR}"
+
+      - name: Publish Mutation Summary
+        if: always() && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == matrix.target)
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          REPORT_MD=$(find "./StrykerOutput/${TARGET}" -name "mutation-report.md" | head -n 1 || true)
+          if [ -n "$REPORT_MD" ] && [ -f "$REPORT_MD" ]; then
+            echo "## Stryker.NET Mutation Report — ${TARGET}" >> "$GITHUB_STEP_SUMMARY"
+            cat "$REPORT_MD" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No se generó reporte Markdown de mutación para ${TARGET} (posiblemente sin cambios mutables en el diff)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Stryker Report
+        if: always() && (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == matrix.target)
+        uses: actions/upload-artifact@v4
+        with:
+          name: stryker-report-${{ matrix.target }}
+          path: ./StrykerOutput/${{ matrix.target }}
+          retention-days: 30
+          if-no-files-found: ignore

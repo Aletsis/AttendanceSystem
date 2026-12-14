@@ -19,35 +19,35 @@ public class EmployeeDetailsDialogTests : BlazorTestBase
         ShiftType shiftType = ShiftType.Rotativo,
         EmployeeStatus status = EmployeeStatus.Alta,
         DevicePrivilege privilege = DevicePrivilege.SuperAdmin) => new()
-    {
-        Id = "EMP-100",
-        FirstName = "Carlos",
-        LastName = "Mendoza",
-        FullName = "Carlos Mendoza",
-        DepartmentName = "Sistemas",
-        PositionName = "Desarrollador",
-        BranchName = "Matriz",
-        HireDate = new DateTime(2023, 5, 1),
-        Status = status,
-        ShiftType = shiftType,
-        ScheduleName = "Matutino",
-        RestDayName = "Domingo",
-        Photo = "AQID",
-        CardNumber = "998877",
-        DevicePassword = "1234",
-        FingerprintCount = 3,
-        HasFace = true,
-        DevicePrivilege = privilege,
-        CreatedAt = new DateTime(2023, 5, 1, 10, 0, 0, DateTimeKind.Utc),
-        CreatedBy = "admin",
-        UpdatedAt = new DateTime(2025, 1, 10, 12, 0, 0, DateTimeKind.Utc),
-        UpdatedBy = "supervisor",
-        StatusPeriods = new List<StatusPeriodDto>
+        {
+            Id = "EMP-100",
+            FirstName = "Carlos",
+            LastName = "Mendoza",
+            FullName = "Carlos Mendoza",
+            DepartmentName = "Sistemas",
+            PositionName = "Desarrollador",
+            BranchName = "Matriz",
+            HireDate = new DateTime(2023, 5, 1),
+            Status = status,
+            ShiftType = shiftType,
+            ScheduleName = "Matutino",
+            RestDayName = "Domingo",
+            Photo = "AQID",
+            CardNumber = "998877",
+            DevicePassword = "1234",
+            FingerprintCount = 3,
+            HasFace = true,
+            DevicePrivilege = privilege,
+            CreatedAt = new DateTime(2023, 5, 1, 10, 0, 0, DateTimeKind.Utc),
+            CreatedBy = "admin",
+            UpdatedAt = new DateTime(2025, 1, 10, 12, 0, 0, DateTimeKind.Utc),
+            UpdatedBy = "supervisor",
+            StatusPeriods = new List<StatusPeriodDto>
         {
             new(EmployeeStatus.Vacaciones, new DateTime(2025, 7, 1), new DateTime(2025, 7, 15)),
             new(EmployeeStatus.BajaTemporal, new DateTime(2025, 9, 1), null)
         }
-    };
+        };
 
     private static List<DeviceDto> CreateDevices() => new()
     {

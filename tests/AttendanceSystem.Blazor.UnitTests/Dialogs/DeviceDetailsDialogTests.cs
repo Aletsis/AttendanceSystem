@@ -45,36 +45,36 @@ public class DeviceDetailsDialogTests : BlazorTestBase
         DeviceDownloadMethod method = DeviceDownloadMethod.Adms,
         string status = "En Línea",
         string? deviceType = "att") => new()
-    {
-        DeviceId = Guid.NewGuid().ToString(),
-        Name = "Reloj Entrada Principal",
-        IpAddress = "192.168.1.50",
-        Port = 4370,
-        Location = "Recepción",
-        IsActive = true,
-        Status = status,
-        Brand = brand,
-        DownloadMethod = method,
-        SerialNumber = "ZK-SN-12345",
-        FirmwareVersion = "Ver 6.60",
-        SdkVersion = "6.3.1",
-        PushVersion = "2.4.1",
-        Platform = "ZMM220_TFT",
-        DeviceType = deviceType,
-        MacAddress = "00:17:61:10:22:33",
-        LastDownloadAt = new DateTime(2026, 3, 10, 14, 30, 0),
-        TotalDownloadCount = 42,
-        ShouldClearAfterDownload = true,
-        RealtimeEnabled = true,
-        UserCount = 50,
-        UserCapacity = 100,         // 50% -> Success
-        FingerprintCount = 80,
-        FingerprintCapacity = 100,  // 80% -> Warning
-        FaceCount = 95,
-        FaceCapacity = 100,         // 95% -> Error
-        AttendanceRecordCount = 5000,
-        AttendanceRecordCapacity = 100000
-    };
+        {
+            DeviceId = Guid.NewGuid().ToString(),
+            Name = "Reloj Entrada Principal",
+            IpAddress = "192.168.1.50",
+            Port = 4370,
+            Location = "Recepción",
+            IsActive = true,
+            Status = status,
+            Brand = brand,
+            DownloadMethod = method,
+            SerialNumber = "ZK-SN-12345",
+            FirmwareVersion = "Ver 6.60",
+            SdkVersion = "6.3.1",
+            PushVersion = "2.4.1",
+            Platform = "ZMM220_TFT",
+            DeviceType = deviceType,
+            MacAddress = "00:17:61:10:22:33",
+            LastDownloadAt = new DateTime(2026, 3, 10, 14, 30, 0),
+            TotalDownloadCount = 42,
+            ShouldClearAfterDownload = true,
+            RealtimeEnabled = true,
+            UserCount = 50,
+            UserCapacity = 100,         // 50% -> Success
+            FingerprintCount = 80,
+            FingerprintCapacity = 100,  // 80% -> Warning
+            FaceCount = 95,
+            FaceCapacity = 100,         // 95% -> Error
+            AttendanceRecordCount = 5000,
+            AttendanceRecordCapacity = 100000
+        };
 
     [Fact]
     public async Task DeviceDetailsDialog_FullDevice_RendersAllInfoAndRefreshes()

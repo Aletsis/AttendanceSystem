@@ -32,8 +32,11 @@ public class AdmsDeviceClientTests
         grpc.Setup(c => c.GetDeviceInfoAsync(It.IsAny<GetDeviceInfoRequest>(), It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
             .Callback(() => calls.Add("sdk-info"))
-            .Returns(() => Reply(new GetDeviceInfoResponse { Success = infoAvailable,
-                DeviceInfo = new DeviceInfo { SerialNumber = Serial, FirmwareVersion = "1.0" } }));
+            .Returns(() => Reply(new GetDeviceInfoResponse
+            {
+                Success = infoAvailable,
+                DeviceInfo = new DeviceInfo { SerialNumber = Serial, FirmwareVersion = "1.0" }
+            }));
         grpc.Setup(c => c.DisconnectDeviceAsync(It.IsAny<DisconnectDeviceRequest>(), It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
             .Returns(() => Reply(new DisconnectDeviceResponse { Success = true }));
