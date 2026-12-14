@@ -68,100 +68,7 @@ public class Program
         {
             Log.Information("Iniciando servicio ZKTeco desde: {BaseDirectory}", AppContext.BaseDirectory);
 
-            var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-            {
-                Args = args,
-                ContentRootPath = AppContext.BaseDirectory
-            });
-
-            // ===== CONFIGURACIÓN DE GRACEFUL SHUTDOWN =====
-            var shutdownTimeoutSeconds = builder.Configuration.GetValue<int>("ShutdownTimeoutSeconds", 15);
-            builder.Host.ConfigureHostOptions(options =>
-            {
-                options.ShutdownTimeout = TimeSpan.FromSeconds(shutdownTimeoutSeconds);
-            });
-
-            // ===== CONFIGURAR COMO SERVICIO DE WINDOWS =====
-            builder.Host.UseWindowsService(options =>
-            {
-                options.ServiceName = "AttendanceSystem.ZKTeco.Service";
-            });
-
-            // ===== LOGGING CON SERILOG =====
-            builder.Host.UseSerilog((context, services, configuration) => configuration
-                .ReadFrom.Configuration(context.Configuration)
-                .ReadFrom.Services(services)
-                .Enrich.FromLogContext()
-                .Enrich.WithMachineName()
-                .Enrich.WithThreadId()
-                .Enrich.WithProperty("Application", "ZKTecoService")
-                .WriteTo.Logger(zkLogger => zkLogger
-                    .WriteTo.File(
-                        path: Path.Combine(logsFolder, "zkteco", "zkteco-service-.log"),
-                        rollingInterval: RollingInterval.Day,
-                        retainedFileCountLimit: 30,
-                        fileSizeLimitBytes: 10485760,
-                        rollOnFileSizeLimit: true,
-                        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{SourceContext}] {Message:lj}{NewLine}{Exception}"))
-                .WriteTo.Logger(errLogger => errLogger
-                    .Filter.ByIncludingOnly(e => e.Level >= LogEventLevel.Error)
-                    .WriteTo.File(
-                        path: Path.Combine(logsFolder, "errors", "zkteco-errors-.log"),
-                        rollingInterval: RollingInterval.Day,
-                        retainedFileCountLimit: 90,
-                        fileSizeLimitBytes: 10485760,
-                        rollOnFileSizeLimit: true,
-                        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{SourceContext}] {Message:lj}{NewLine}{Exception}")));
-
-            // Agregar el worker para monitoreo y tareas de ciclo de vida
-            builder.Services.AddHostedService<Worker>();
-
-            // Configurar gRPC Server con límites de mensaje ampliados (32 MB) e interceptor de autenticación
-            builder.Services.AddGrpc(options =>
-            {
-                options.MaxReceiveMessageSize = 32 * 1024 * 1024; // 32 MB
-                options.MaxSendMessageSize = 32 * 1024 * 1024;    // 32 MB
-                options.EnableDetailedErrors = builder.Environment.IsDevelopment();
-                options.Interceptors.Add<ApiKeyAuthInterceptor>();
-            });
-
-            // Servicio de salud gRPC estándar (grpc.health.v1.Health)
-            builder.Services.AddGrpcHealthChecks();
-
-            // Registro de gestor de sesiones ZKTeco (conexiones bajo demanda con aislamiento por reloj)
-            // y de la escucha en tiempo real, cuya conexión es la sesión fija del reloj
-            builder.Services.Configure<ZKTecoRealtimeOptions>(builder.Configuration.GetSection(ZKTecoRealtimeOptions.SectionName));
-            builder.Services.AddSingleton<IZKTecoClientFactory, ZKTecoClientFactory>();
-            builder.Services.AddSingleton<ZKTecoRealtimeChannel>();
-            builder.Services.AddSingleton<IZKTecoSessionManager, ZKTecoSessionManager>();
-            builder.Services.AddSingleton<IDeviceDiscoveryService, ZKTecoDiscoveryService>();
-
-            // Configurar Kestrel para gRPC en HTTP/2 sin TLS (h2c) - Restringir a loopback por defecto (H02)
-            builder.WebHost.ConfigureKestrel(options =>
-            {
-                var port = builder.Configuration.GetValue<int>("GrpcPort", 5001);
-                var bindLocalOnly = builder.Configuration.GetValue<bool>("GrpcBindLocalOnly", true);
-                if (bindLocalOnly)
-                {
-                    options.ListenLocalhost(port, listenOptions =>
-                    {
-                        listenOptions.Protocols = HttpProtocols.Http2;
-                    });
-                }
-                else
-                {
-                    options.ListenAnyIP(port, listenOptions =>
-                    {
-                        listenOptions.Protocols = HttpProtocols.Http2;
-                    });
-                }
-            });
-
-            var app = builder.Build();
-
-            // Mapeo de endpoints gRPC y salud
-            app.MapGrpcService<ZKTecoGrpcService>();
-            app.MapGrpcHealthChecksService();
+            var app = BuildApplication(args, logsFolder);
 
             Log.Information("Servicio ZKTeco configurado correctamente");
             app.Run();
@@ -176,5 +83,107 @@ public class Program
             Log.Information("Cerrando servicio ZKTeco...");
             Log.CloseAndFlush();
         }
+    }
+
+    public static WebApplication BuildApplication(string[] args, string? logsFolder = null)
+    {
+        var effectiveLogsFolder = logsFolder ?? Path.Combine(AppContext.BaseDirectory, "logs");
+
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            Args = args,
+            ContentRootPath = AppContext.BaseDirectory
+        });
+
+        // ===== CONFIGURACIÓN DE GRACEFUL SHUTDOWN =====
+        var shutdownTimeoutSeconds = builder.Configuration.GetValue<int>("ShutdownTimeoutSeconds", 15);
+        builder.Host.ConfigureHostOptions(options =>
+        {
+            options.ShutdownTimeout = TimeSpan.FromSeconds(shutdownTimeoutSeconds);
+        });
+
+        // ===== CONFIGURAR COMO SERVICIO DE WINDOWS =====
+        builder.Host.UseWindowsService(options =>
+        {
+            options.ServiceName = "AttendanceSystem.ZKTeco.Service";
+        });
+
+        // ===== LOGGING CON SERILOG =====
+        builder.Host.UseSerilog((context, services, configuration) => configuration
+            .ReadFrom.Configuration(context.Configuration)
+            .ReadFrom.Services(services)
+            .Enrich.FromLogContext()
+            .Enrich.WithMachineName()
+            .Enrich.WithThreadId()
+            .Enrich.WithProperty("Application", "ZKTecoService")
+            .WriteTo.Logger(zkLogger => zkLogger
+                .WriteTo.File(
+                    path: Path.Combine(effectiveLogsFolder, "zkteco", "zkteco-service-.log"),
+                    rollingInterval: RollingInterval.Day,
+                    retainedFileCountLimit: 30,
+                    fileSizeLimitBytes: 10485760,
+                    rollOnFileSizeLimit: true,
+                    outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{SourceContext}] {Message:lj}{NewLine}{Exception}"))
+            .WriteTo.Logger(errLogger => errLogger
+                .Filter.ByIncludingOnly(e => e.Level >= LogEventLevel.Error)
+                .WriteTo.File(
+                    path: Path.Combine(effectiveLogsFolder, "errors", "zkteco-errors-.log"),
+                    rollingInterval: RollingInterval.Day,
+                    retainedFileCountLimit: 90,
+                    fileSizeLimitBytes: 10485760,
+                    rollOnFileSizeLimit: true,
+                    outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{SourceContext}] {Message:lj}{NewLine}{Exception}")));
+
+        // Agregar el worker para monitoreo y tareas de ciclo de vida
+        builder.Services.AddHostedService<Worker>();
+
+        // Configurar gRPC Server con límites de mensaje ampliados (32 MB) e interceptor de autenticación
+        builder.Services.AddGrpc(options =>
+        {
+            options.MaxReceiveMessageSize = 32 * 1024 * 1024; // 32 MB
+            options.MaxSendMessageSize = 32 * 1024 * 1024;    // 32 MB
+            options.EnableDetailedErrors = builder.Environment.IsDevelopment();
+            options.Interceptors.Add<ApiKeyAuthInterceptor>();
+        });
+
+        // Servicio de salud gRPC estándar (grpc.health.v1.Health)
+        builder.Services.AddGrpcHealthChecks();
+
+        // Registro de gestor de sesiones ZKTeco (conexiones bajo demanda con aislamiento por reloj)
+        // y de la escucha en tiempo real, cuya conexión es la sesión fija del reloj
+        builder.Services.Configure<ZKTecoRealtimeOptions>(builder.Configuration.GetSection(ZKTecoRealtimeOptions.SectionName));
+        builder.Services.AddSingleton<IZKTecoClientFactory, ZKTecoClientFactory>();
+        builder.Services.AddSingleton<ZKTecoRealtimeChannel>();
+        builder.Services.AddSingleton<IZKTecoSessionManager, ZKTecoSessionManager>();
+        builder.Services.AddSingleton<IDeviceDiscoveryService, ZKTecoDiscoveryService>();
+
+        // Configurar Kestrel para gRPC en HTTP/2 sin TLS (h2c) - Restringir a loopback por defecto (H02)
+        builder.WebHost.ConfigureKestrel(options =>
+        {
+            var port = builder.Configuration.GetValue<int>("GrpcPort", 5001);
+            var bindLocalOnly = builder.Configuration.GetValue<bool>("GrpcBindLocalOnly", true);
+            if (bindLocalOnly)
+            {
+                options.ListenLocalhost(port, listenOptions =>
+                {
+                    listenOptions.Protocols = HttpProtocols.Http2;
+                });
+            }
+            else
+            {
+                options.ListenAnyIP(port, listenOptions =>
+                {
+                    listenOptions.Protocols = HttpProtocols.Http2;
+                });
+            }
+        });
+
+        var app = builder.Build();
+
+        // Mapeo de endpoints gRPC y salud
+        app.MapGrpcService<ZKTecoGrpcService>();
+        app.MapGrpcHealthChecksService();
+
+        return app;
     }
 }

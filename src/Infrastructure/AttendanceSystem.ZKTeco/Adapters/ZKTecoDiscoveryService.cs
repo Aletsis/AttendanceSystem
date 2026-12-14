@@ -8,10 +8,17 @@ namespace AttendanceSystem.ZKTeco.Adapters;
 public class ZKTecoDiscoveryService : IDeviceDiscoveryService
 {
     private readonly ILogger<ZKTecoDiscoveryService> _logger;
+    private readonly Func<IZkemKeeperSdk> _sdkFactory;
 
     public ZKTecoDiscoveryService(ILogger<ZKTecoDiscoveryService> logger)
+        : this(logger, () => new ZkemKeeperSdkAdapter())
+    {
+    }
+
+    internal ZKTecoDiscoveryService(ILogger<ZKTecoDiscoveryService> logger, Func<IZkemKeeperSdk> sdkFactory)
     {
         _logger = logger;
+        _sdkFactory = sdkFactory;
     }
 
     public async Task<IReadOnlyList<DiscoveredDeviceDto>> DiscoverDevicesAsync(CancellationToken cancellationToken = default)
@@ -23,10 +30,10 @@ public class ZKTecoDiscoveryService : IDeviceDiscoveryService
             {
                 _logger.LogInformation("Iniciando búsqueda de dispositivos ZKTeco en la red local...");
 
-                zkemkeeper.CZKEMClass? sdk = null;
+                IZkemKeeperSdk? sdk = null;
                 try
                 {
-                    sdk = new zkemkeeper.CZKEMClass();
+                    sdk = _sdkFactory();
 
                     string buffer = "";
                     // El método SearchDevice suele devolver una cadena con el formato:
@@ -57,10 +64,7 @@ public class ZKTecoDiscoveryService : IDeviceDiscoveryService
                 }
                 finally
                 {
-                    if (OperatingSystem.IsWindows() && sdk != null && Marshal.IsComObject(sdk))
-                    {
-                        Marshal.FinalReleaseComObject(sdk);
-                    }
+                    sdk?.ReleaseComObject();
                 }
             }
             catch (Exception ex)
@@ -159,12 +163,12 @@ public class ZKTecoDiscoveryService : IDeviceDiscoveryService
             return device;
         }
 
-        zkemkeeper.CZKEMClass? querySdk = null;
+        IZkemKeeperSdk? querySdk = null;
         try
         {
             _logger.LogInformation("Conectando temporalmente a {Ip}:{Port} para obtener número de serie y modelo...", device.IpAddress, device.Port);
 
-            querySdk = new zkemkeeper.CZKEMClass();
+            querySdk = _sdkFactory();
             if (querySdk.Connect_Net(device.IpAddress, device.Port))
             {
                 try
@@ -267,10 +271,7 @@ public class ZKTecoDiscoveryService : IDeviceDiscoveryService
         }
         finally
         {
-            if (OperatingSystem.IsWindows() && querySdk != null && Marshal.IsComObject(querySdk))
-            {
-                Marshal.FinalReleaseComObject(querySdk);
-            }
+            querySdk?.ReleaseComObject();
         }
 
         // Si falló la conexión (ej. firewall o contraseña), proporcionar un nombre amigable por defecto y limpiar "null"

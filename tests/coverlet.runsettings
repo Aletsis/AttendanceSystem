@@ -6,7 +6,7 @@
         <Configuration>
           <Format>cobertura</Format>
           <Exclude>[*]*.Migrations.*,[*]*Reflection*,[*]*.g.cs,[*]*.Designer.cs</Exclude>
-          <ExcludeByFile>**/Migrations/**,**/obj/**,**/*.g.cs</ExcludeByFile>
+          <ExcludeByFile>**/Migrations/**,**/obj/**,**/*.g.cs,**/*.g.i.cs</ExcludeByFile>
           <IncludeTestAssembly>false</IncludeTestAssembly>
           <SingleHit>false</SingleHit>
         </Configuration>

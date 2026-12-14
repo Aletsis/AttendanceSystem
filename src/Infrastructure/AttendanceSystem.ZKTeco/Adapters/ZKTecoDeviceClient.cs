@@ -8,7 +8,7 @@ namespace AttendanceSystem.ZKTeco.Adapters;
 // Vive en Infrastructure; el SDK es COM de 32 bits, así que corre en el proceso x86 del servicio ZKTeco
 public class ZKTecoDeviceClient : IZKTecoClient
 {
-    private readonly zkemkeeper.CZKEMClass _device;
+    private readonly IZkemKeeperSdk _device;
     private readonly ILogger<ZKTecoDeviceClient> _logger;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private bool _isConnected;
@@ -19,10 +19,15 @@ public class ZKTecoDeviceClient : IZKTecoClient
     public event EventHandler<RealtimePunch>? PunchReceived;
 
     public ZKTecoDeviceClient(ILogger<ZKTecoDeviceClient> logger)
+        : this(logger, () => new ZkemKeeperSdkAdapter())
+    {
+    }
+
+    internal ZKTecoDeviceClient(ILogger<ZKTecoDeviceClient> logger, Func<IZkemKeeperSdk> sdkFactory)
     {
         try
         {
-            _device = new zkemkeeper.CZKEMClass();
+            _device = sdkFactory();
             _logger = logger;
             _logger.LogInformation("ZKTeco SDK inicializado correctamente");
         }
@@ -938,16 +943,13 @@ public class ZKTecoDeviceClient : IZKTecoClient
             {
                 try { _device.OnAttTransactionEx -= OnAttTransactionEx; } catch { }
             }
-            if (OperatingSystem.IsWindows() && System.Runtime.InteropServices.Marshal.IsComObject(_device))
+            try
             {
-                try
-                {
-                    System.Runtime.InteropServices.Marshal.FinalReleaseComObject(_device);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Error liberando objeto COM");
-                }
+                _device.ReleaseComObject();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Error liberando objeto COM");
             }
             _lock.Dispose();
         }
