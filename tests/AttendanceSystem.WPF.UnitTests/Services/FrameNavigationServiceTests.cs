@@ -5,6 +5,7 @@ using AttendanceSystem.WPF.Views.Dashboard;
 using AttendanceSystem.WPF.Views.Settings;
 using FluentAssertions;
 using Moq;
+using Prism.Navigation;
 using Prism.Navigation.Regions;
 
 namespace AttendanceSystem.WPF.UnitTests.Services;
@@ -38,10 +39,18 @@ public class FrameNavigationServiceTests
         sut.NavigateTo<DashboardView>(parameters);
 
         _regionManagerMock.Verify(
-            m => m.RequestNavigate(FrameNavigationService.MainRegionName, nameof(DashboardView)),
+            m => m.RequestNavigate(
+                FrameNavigationService.MainRegionName,
+                It.Is<Uri>(u => u.OriginalString == nameof(DashboardView)),
+                It.IsAny<Action<NavigationResult>>(),
+                null),
             Times.Once);
         _regionManagerMock.Verify(
-            m => m.RequestNavigate(FrameNavigationService.MainRegionName, nameof(DashboardView), parameters),
+            m => m.RequestNavigate(
+                FrameNavigationService.MainRegionName,
+                It.Is<Uri>(u => u.OriginalString == nameof(DashboardView)),
+                It.IsAny<Action<NavigationResult>>(),
+                parameters),
             Times.Once);
     }
 
@@ -55,7 +64,11 @@ public class FrameNavigationServiceTests
         sut.NavigateTo(nameof(SettingsView), new NavigationParameters { { "k", "v" } });
 
         _regionManagerMock.Verify(
-            m => m.RequestNavigate(FrameNavigationService.MainRegionName, nameof(LoginView)),
+            m => m.RequestNavigate(
+                FrameNavigationService.MainRegionName,
+                It.Is<Uri>(u => u.OriginalString == nameof(LoginView)),
+                It.IsAny<Action<NavigationResult>>(),
+                It.IsAny<INavigationParameters>()),
             Times.Exactly(2));
     }
 
@@ -71,7 +84,11 @@ public class FrameNavigationServiceTests
         sut.NavigateTo(nameof(SettingsView));
 
         _regionManagerMock.Verify(
-            m => m.RequestNavigate(It.IsAny<string>(), It.IsAny<string>()),
+            m => m.RequestNavigate(
+                It.IsAny<string>(),
+                It.IsAny<Uri>(),
+                It.IsAny<Action<NavigationResult>>(),
+                It.IsAny<INavigationParameters>()),
             Times.Never);
         _messageMock.Verify(m => m.ShowWarningAsync(It.Is<string>(s => s.Contains("permiso"))), Times.Once);
     }
@@ -87,7 +104,11 @@ public class FrameNavigationServiceTests
         sut.NavigateTo(nameof(SettingsView), parameters);
 
         _regionManagerMock.Verify(
-            m => m.RequestNavigate(FrameNavigationService.MainRegionName, nameof(SettingsView), parameters),
+            m => m.RequestNavigate(
+                FrameNavigationService.MainRegionName,
+                It.Is<Uri>(u => u.OriginalString == nameof(SettingsView)),
+                It.IsAny<Action<NavigationResult>>(),
+                parameters),
             Times.Once);
     }
 
@@ -114,7 +135,11 @@ public class FrameNavigationServiceTests
         sut.GoBack();
 
         _regionManagerMock.Verify(
-            m => m.RequestNavigate(FrameNavigationService.MainRegionName, nameof(LoginView)),
+            m => m.RequestNavigate(
+                FrameNavigationService.MainRegionName,
+                It.Is<Uri>(u => u.OriginalString == nameof(LoginView)),
+                It.IsAny<Action<NavigationResult>>(),
+                It.IsAny<INavigationParameters>()),
             Times.Once);
         _journalMock.Verify(j => j.GoBack(), Times.Never);
     }
@@ -130,7 +155,11 @@ public class FrameNavigationServiceTests
         _mainRegionMock.Verify(r => r.RemoveAll(), Times.Once);
         _journalMock.Verify(j => j.Clear(), Times.Once);
         _regionManagerMock.Verify(
-            m => m.RequestNavigate(FrameNavigationService.MainRegionName, nameof(DashboardView)),
+            m => m.RequestNavigate(
+                FrameNavigationService.MainRegionName,
+                It.Is<Uri>(u => u.OriginalString == nameof(DashboardView)),
+                It.IsAny<Action<NavigationResult>>(),
+                It.IsAny<INavigationParameters>()),
             Times.Once);
     }
 }
