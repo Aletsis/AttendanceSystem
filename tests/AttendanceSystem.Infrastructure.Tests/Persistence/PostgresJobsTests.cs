@@ -58,10 +58,11 @@ public class PostgresJobsTests : IClassFixture<PostgresTestDatabaseFixture>
         held.Should().NotBeNull();
 
         // Lo que hace una restauración (o la caída del proceso): la sesión que tiene el candado desaparece.
+        // El segundo argumento (ms) hace que PostgreSQL espere a que el backend termine y libere el lock antes de volver.
         await using (var admin = _fixture.CreateDbContext())
         {
             await admin.Database.ExecuteSqlRawAsync(
-                $"SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND classid = {JobExclusionLock.LockNamespace}");
+                $"SELECT pg_terminate_backend(pid, 2000) FROM pg_locks WHERE locktype = 'advisory' AND classid = {JobExclusionLock.LockNamespace}");
         }
 
         await using var other = _fixture.CreateDbContext();

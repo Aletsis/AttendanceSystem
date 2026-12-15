@@ -43,7 +43,7 @@ public class FrameNavigationServiceTests
                 FrameNavigationService.MainRegionName,
                 It.Is<Uri>(u => u.OriginalString == nameof(DashboardView)),
                 It.IsAny<Action<NavigationResult>>(),
-                null),
+                It.Is<INavigationParameters>(p => p == null || p.Count == 0)),
             Times.Once);
         _regionManagerMock.Verify(
             m => m.RequestNavigate(
