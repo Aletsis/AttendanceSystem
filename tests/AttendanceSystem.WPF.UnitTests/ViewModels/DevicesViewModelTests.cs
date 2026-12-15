@@ -159,6 +159,6 @@ public class DevicesViewModelTests
         _mediatorMock.Verify(m => m.Send(It.IsAny<RefreshDeviceInfoCommand>(), It.IsAny<CancellationToken>()), Times.Once);
         _mediatorMock.Verify(m => m.Send(It.IsAny<DownloadFromDeviceCommand>(), It.IsAny<CancellationToken>()), Times.Once);
         _mediatorMock.Verify(m => m.Send(It.IsAny<ImportUsersFromDeviceCommand>(), It.IsAny<CancellationToken>()), Times.Once);
-        _dialogMock.Verify(d => d.ShowDialog("DeviceAdvancedDetailsDialog", It.IsAny<IDialogParameters>()), Times.Once);
+        _dialogMock.Verify(d => d.ShowDialog("DeviceAdvancedDetailsDialog", It.IsAny<IDialogParameters>(), It.IsAny<DialogCallback>()), Times.Once);
     }
 }

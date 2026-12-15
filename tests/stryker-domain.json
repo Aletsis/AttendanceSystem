@@ -1,0 +1,29 @@
+{
+  "stryker-config": {
+    "project": "AttendanceSystem.Domain.csproj",
+    "concurrency": 4,
+    "mutation-level": "Standard",
+    "thresholds": {
+      "high": 80,
+      "low": 60,
+      "break": 60
+    },
+    "reporters": [
+      "progress",
+      "html",
+      "markdown",
+      "cleartext"
+    ],
+    "ignore-methods": [
+      "Log*",
+      "ConfigureAwait",
+      "ToString"
+    ],
+    "mutate": [
+      "**/*.cs",
+      "!**/obj/**",
+      "!**/bin/**",
+      "!**/GlobalUsings.cs"
+    ]
+  }
+}

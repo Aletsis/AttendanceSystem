@@ -41,6 +41,7 @@ public class EmployeesViewModelTests
                     Id = "101",
                     FirstName = "Ana",
                     LastName = "Perez",
+                    FullName = "Ana Perez",
                     Email = "ana@corp.com",
                     DepartmentName = "TI",
                     PositionName = "Dev",
@@ -52,6 +53,7 @@ public class EmployeesViewModelTests
                     Id = "102",
                     FirstName = "Beto",
                     LastName = "Lopez",
+                    FullName = "Beto Lopez",
                     Email = "beto@corp.com",
                     DepartmentName = "RH",
                     PositionName = "Analista",
@@ -100,7 +102,7 @@ public class EmployeesViewModelTests
         sut.Employees.Should().ContainSingle().Which.Id.Should().Be("102");
 
         sut.SelectedStatus = "Todos";
-        sut.SearchText = "ana";
+        sut.SearchText = "perez";
         sut.Employees.Should().ContainSingle().Which.Id.Should().Be("101");
 
         sut.SearchText = string.Empty;

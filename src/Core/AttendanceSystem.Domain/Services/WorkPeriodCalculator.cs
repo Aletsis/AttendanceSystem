@@ -32,34 +32,34 @@ public static class WorkPeriodCalculator
         switch (mode)
         {
             case WorkPeriodMode.Monthly:
-            {
-                var start = MonthDay(day.Year, day.Month, monthlyStartDay);
-                if (start > day) start = MonthDay(day.AddMonths(-1).Year, day.AddMonths(-1).Month, monthlyStartDay);
-                var next = MonthDay(start.AddMonths(1).Year, start.AddMonths(1).Month, monthlyStartDay);
-                return (start, next.AddDays(-1));
-            }
+                {
+                    var start = MonthDay(day.Year, day.Month, monthlyStartDay);
+                    if (start > day) start = MonthDay(day.AddMonths(-1).Year, day.AddMonths(-1).Month, monthlyStartDay);
+                    var next = MonthDay(start.AddMonths(1).Year, start.AddMonths(1).Month, monthlyStartDay);
+                    return (start, next.AddDays(-1));
+                }
             case WorkPeriodMode.Fortnightly:
-            {
-                var first = MonthDay(day.Year, day.Month, fortnightFirstDay);
-                var second = MonthDay(day.Year, day.Month, fortnightSecondDay);
-                if (day >= second)
                 {
-                    var nextMonth = day.AddMonths(1);
-                    return (second, MonthDay(nextMonth.Year, nextMonth.Month, fortnightFirstDay).AddDays(-1));
+                    var first = MonthDay(day.Year, day.Month, fortnightFirstDay);
+                    var second = MonthDay(day.Year, day.Month, fortnightSecondDay);
+                    if (day >= second)
+                    {
+                        var nextMonth = day.AddMonths(1);
+                        return (second, MonthDay(nextMonth.Year, nextMonth.Month, fortnightFirstDay).AddDays(-1));
+                    }
+                    if (day >= first)
+                    {
+                        return (first, second.AddDays(-1));
+                    }
+                    var previous = day.AddMonths(-1);
+                    return (MonthDay(previous.Year, previous.Month, fortnightSecondDay), first.AddDays(-1));
                 }
-                if (day >= first)
-                {
-                    return (first, second.AddDays(-1));
-                }
-                var previous = day.AddMonths(-1);
-                return (MonthDay(previous.Year, previous.Month, fortnightSecondDay), first.AddDays(-1));
-            }
             default:
-            {
-                int diff = (7 + (int)day.DayOfWeek - (int)weeklyStartDay) % 7;
-                var start = day.AddDays(-diff);
-                return (start, start.AddDays(6));
-            }
+                {
+                    int diff = (7 + (int)day.DayOfWeek - (int)weeklyStartDay) % 7;
+                    var start = day.AddDays(-diff);
+                    return (start, start.AddDays(6));
+                }
         }
     }
 

@@ -1,4 +1,4 @@
-name: CI - Build & Test
+name: CI - Build, Test & Quality Gate
 
 on:
   push:
@@ -13,15 +13,23 @@ on:
       - main
       - develop
   workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'workflow_call' }}
+
+env:
+  MIN_LINE_COVERAGE: 80.0
 
 jobs:
   build-and-test:
     name: Build & Run Tests
     runs-on: windows-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout Code
@@ -29,10 +37,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup .NET 10 SDK
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       - name: Cache NuGet packages
         uses: actions/cache@v4
@@ -42,15 +50,11 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-nuget-
 
-      - name: Restore Dependencies
+      - name: Restore Dependencies & NuGet Audit
         run: dotnet restore AttendanceSystem.sln
 
-      - name: Package Vulnerability Audit
-        run: dotnet list package --vulnerable --include-transitive
-
-      - name: Verify Code Formatting
-        run: dotnet format --verify-no-changes --verbosity normal
-        continue-on-error: true
+      - name: Verify Code Formatting (Blocking)
+        run: dotnet format whitespace AttendanceSystem.sln --verify-no-changes --no-restore --verbosity minimal
 
       - name: Build Solution (Release)
         run: dotnet build AttendanceSystem.sln -c Release --no-restore
@@ -74,10 +78,20 @@ jobs:
           path: ./TestResults
           retention-days: 14
 
+      - name: Upload Coverage Data (Windows)
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: coverage-windows
+          path: ./TestResults/**/coverage.cobertura.xml
+          retention-days: 1
+          if-no-files-found: error
+
   # C06 / F03-08: concurrencia, unicidad y rollback contra PostgreSQL real (no se omiten en CI).
   postgres-relational-tests:
     name: PostgreSQL Relational & Concurrency Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     services:
       postgres:
@@ -102,10 +116,18 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup .NET 10 SDK
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
 
       # Las pruebas de respaldo y restauración ejecutan pg_dump, pg_restore y psql reales.
       - name: Install PostgreSQL client tools
@@ -123,12 +145,14 @@ jobs:
           /usr/lib/postgresql/16/bin/pg_restore --version
           /usr/lib/postgresql/16/bin/psql --version
 
-      - name: Run Infrastructure Tests (PostgreSQL)
+      - name: Run Infrastructure Tests (PostgreSQL) with Coverage
         env:
           TEST_PG_BIN_PATH: /usr/lib/postgresql/16/bin
         run: >
           dotnet test tests/AttendanceSystem.Infrastructure.Tests/AttendanceSystem.Infrastructure.Tests.csproj
           -c Release
+          --settings tests/coverlet.runsettings
+          --collect:"XPlat Code Coverage"
           --logger "trx;LogFileName=postgres-tests.trx"
           --results-directory ./TestResults
 
@@ -138,4 +162,90 @@ jobs:
         with:
           name: postgres-test-results
           path: ./TestResults
+          retention-days: 14
+
+      - name: Upload Coverage Data (PostgreSQL)
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: coverage-postgres
+          path: ./TestResults/**/coverage.cobertura.xml
+          retention-days: 1
+          if-no-files-found: error
+
+  coverage-quality-gate:
+    name: Coverage Quality Gate (>= 80%)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs:
+      - build-and-test
+      - postgres-relational-tests
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore Local .NET Tools
+        run: dotnet tool restore
+
+      - name: Download Windows Coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-windows
+          path: ./coverage-raw/windows
+
+      - name: Download PostgreSQL Coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-postgres
+          path: ./coverage-raw/postgres
+
+      - name: Merge Coverage & Generate Reports
+        run: >
+          dotnet reportgenerator
+          -reports:"./coverage-raw/**/coverage.cobertura.xml"
+          -targetdir:"./coverage-report"
+          -reporttypes:"Html;Cobertura;JsonSummary;MarkdownSummaryGithub"
+
+      - name: Publish Coverage Summary & Enforce >= 80% Threshold
+        shell: bash
+        run: |
+          if [ -f ./coverage-report/SummaryGithub.md ]; then
+            cat ./coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          python3 - <<'PY'
+          import json, os, sys
+
+          min_cov = float(os.environ.get("MIN_LINE_COVERAGE", "80.0"))
+          with open("./coverage-report/Summary.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+
+          summary = data["summary"]
+          line_cov = float(summary["linecoverage"])
+          branch_cov = float(summary.get("branchcoverage", 0.0))
+          method_cov = float(summary.get("methodcoverage", 0.0))
+
+          print(f"Merged Line Coverage:   {line_cov:.2f}% (minimum required: {min_cov:.2f}%)")
+          print(f"Merged Branch Coverage: {branch_cov:.2f}%")
+          print(f"Merged Method Coverage: {method_cov:.2f}%")
+
+          if line_cov < min_cov:
+              print(f"::error::Line coverage ({line_cov:.2f}%) is below the required minimum of {min_cov:.2f}%.")
+              sys.exit(1)
+
+          print(f"Coverage Quality Gate PASSED ({line_cov:.2f}% >= {min_cov:.2f}%).")
+          PY
+
+      - name: Upload Merged Coverage Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: ./coverage-report
           retention-days: 14

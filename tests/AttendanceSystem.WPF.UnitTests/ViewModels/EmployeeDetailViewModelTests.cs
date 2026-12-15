@@ -161,11 +161,14 @@ public class EmployeeDetailViewModelTests
         var navServiceMock = new Mock<IRegionNavigationService>();
         var context = new NavigationContext(
             navServiceMock.Object,
-            new Uri("EmployeeDetailView", UriKind.Relative),
-            new NavigationParameters { { "EmployeeId", "E200" } });
+            new Uri("EmployeeDetailView", UriKind.Relative));
+        context.Parameters.Add("EmployeeId", "E200");
 
         sut.OnNavigatedTo(context);
-        await Task.Delay(60);
+        for (var i = 0; i < 20 && !sut.IsEditMode; i++)
+        {
+            await Task.Delay(25);
+        }
 
         sut.IsEditMode.Should().BeTrue();
         sut.HasDatedChange.Should().BeFalse();

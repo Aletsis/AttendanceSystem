@@ -43,7 +43,8 @@ public class StartupMigrationServiceTests : IAsyncLifetime
         var env = Environment.GetEnvironmentVariable("TEST_POSTGRES_CONNECTION");
         _admin = new NpgsqlConnectionStringBuilder(string.IsNullOrWhiteSpace(env)
             ? "Host=localhost;Port=5432;Username=attendanceuser;Password=AttendancePass;"
-            : env) { Database = "postgres" }.ConnectionString;
+            : env)
+        { Database = "postgres" }.ConnectionString;
         _connectionString = new NpgsqlConnectionStringBuilder(_admin) { Database = _database }.ConnectionString;
 
         try

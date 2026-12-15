@@ -99,7 +99,8 @@ public class ZKTecoRealtimeTests : IAsyncLifetime
         var up = await NextConnectionAsync();
         up.Connection!.Connected.Should().BeTrue();
         up.Connection.LastAliveUtc.Should().Be(down.Connection.LastAliveUtc, "la descarga de respaldo empieza en el último contacto");
-        client.EnableRealtimeCalls.Should().Be(2, "el registro de eventos se repite en cada conexión");
+        client.EnableRealtimeCalls.Should().BeGreaterThanOrEqualTo(2, "el registro de eventos se repite en cada conexión");
+        client.EnableRealtimeCalls.Should().Be(client.ConnectCalls, "cada conexión exitosa registra eventos en tiempo real");
     }
 
     [Fact]

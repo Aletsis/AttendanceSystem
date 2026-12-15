@@ -99,7 +99,8 @@ INSERT INTO ""DailyAttendances"" (""Id"",""EmployeeId"",""Date"",""ToleranceMinu
         var env = Environment.GetEnvironmentVariable("TEST_POSTGRES_CONNECTION");
         var builder = new NpgsqlConnectionStringBuilder(string.IsNullOrWhiteSpace(env)
             ? "Host=localhost;Port=5432;Username=attendanceuser;Password=AttendancePass;"
-            : env) { Database = "postgres" };
+            : env)
+        { Database = "postgres" };
         return builder.ConnectionString;
     }
 
