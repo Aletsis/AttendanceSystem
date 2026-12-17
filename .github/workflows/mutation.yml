@@ -6,9 +6,9 @@ on:
       - main
       - develop
     paths:
-      - 'src/Core/**'
-      - 'tests/AttendanceSystem.Domain.UnitTests/**'
-      - 'tests/AttendanceSystem.Application.UnitTests/**'
+      - 'src/Core/**/*.cs'
+      - 'tests/AttendanceSystem.Domain.UnitTests/**/*.cs'
+      - 'tests/AttendanceSystem.Application.UnitTests/**/*.cs'
       - 'tests/stryker-*.json'
       - '.github/workflows/mutation.yml'
   schedule:
@@ -54,7 +54,7 @@ jobs:
 
       - name: Checkout Code
         if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'all' || github.event.inputs.target == matrix.target
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
