@@ -13,13 +13,20 @@ updates:
         patterns:
           - "Microsoft.*"
           - "System.*"
+      hangfire:
+        patterns:
+          - "Hangfire*"
       testing-packages:
         patterns:
           - "xunit*"
           - "FluentAssertions*"
           - "Moq*"
           - "bunit*"
+          - "AngleSharp*"
           - "coverlet*"
+    ignore:
+      - dependency-name: "FluentAssertions"
+        versions: [">= 8.0.0"]
     labels:
       - "dependencies"
       - "nuget"
