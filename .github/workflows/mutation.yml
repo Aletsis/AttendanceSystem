@@ -6,9 +6,9 @@ on:
       - main
       - develop
     paths:
-      - 'src/Core/**'
-      - 'tests/AttendanceSystem.Domain.UnitTests/**'
-      - 'tests/AttendanceSystem.Application.UnitTests/**'
+      - 'src/Core/**/*.cs'
+      - 'tests/AttendanceSystem.Domain.UnitTests/**/*.cs'
+      - 'tests/AttendanceSystem.Application.UnitTests/**/*.cs'
       - 'tests/stryker-*.json'
       - '.github/workflows/mutation.yml'
   schedule:
