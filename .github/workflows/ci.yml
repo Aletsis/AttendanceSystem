@@ -194,13 +194,13 @@ jobs:
         run: dotnet tool restore
 
       - name: Download Windows Coverage
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: coverage-windows
           path: ./coverage-raw/windows
 
       - name: Download PostgreSQL Coverage
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: coverage-postgres
           path: ./coverage-raw/postgres
