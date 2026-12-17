@@ -111,7 +111,7 @@ public class CardsDownloadManualCoverageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetAttendanceReportQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(rows);
 
-        var cut = RenderComponent<AttendanceCards>();
+        var cut = Render<AttendanceCards>();
 
         // Period selection modes
         await cut.InvokeAsync(() => InvokePrivate(cut.Instance, "OnDateSelectionModeChanged", "Period"));
@@ -196,7 +196,7 @@ public class CardsDownloadManualCoverageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetDownloadLogsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<DownloadLog>>.Success(new List<DownloadLog> { log }));
 
-        var cut = RenderComponent<Download>();
+        var cut = Render<Download>();
         cut.Markup.Should().Contain("Reloj SDK");
 
         // HandleAdmsDownloadStatusChanged (success + failure)
@@ -273,7 +273,7 @@ public class CardsDownloadManualCoverageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetAllEmployeesQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<EmployeeDto>>.Success(emps));
 
-        var cut = RenderComponent<ManualLogs>();
+        var cut = Render<ManualLogs>();
 
         // GetMultiSelectionText
         InvokePrivate(cut.Instance, "GetMultiSelectionText", new List<string>()).Should().Be("Seleccione empleados");

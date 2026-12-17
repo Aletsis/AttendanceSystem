@@ -32,7 +32,7 @@ public class AttendancePageTests : BlazorTestBase
             .Setup(m => m.Send(It.IsAny<GetAttendanceLogsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<AttendanceLogViewDto>());
 
-        var cut = RenderComponent<AttendanceLogs>();
+        var cut = Render<AttendanceLogs>();
 
         cut.Markup.Should().Contain("Bitácora de Asistencia");
         cut.Markup.Should().Contain("Empleado");
@@ -52,7 +52,7 @@ public class AttendancePageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetSystemConfigurationQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<SystemConfigurationDto>.Success(config));
 
-        var cut = RenderComponent<AttendanceReport>();
+        var cut = Render<AttendanceReport>();
 
         cut.Markup.Should().Contain("Reporte de Asistencia");
         cut.Markup.Should().Contain("Desde");
@@ -73,7 +73,7 @@ public class AttendancePageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetSystemConfigurationQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<SystemConfigurationDto>.Success(config));
 
-        var cut = RenderComponent<CalculateAttendance>();
+        var cut = Render<CalculateAttendance>();
 
         cut.Markup.Should().Contain("Cálculo de Asistencia");
         cut.Markup.Should().Contain("Por Día");
@@ -94,7 +94,7 @@ public class AttendancePageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetAllEmployeesQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<EmployeeDto>>.Success(employees));
 
-        var cut = RenderComponent<AttendanceCards>();
+        var cut = Render<AttendanceCards>();
 
         cut.Markup.Should().Contain("Impresión de Checadores");
     }
@@ -113,7 +113,7 @@ public class AttendancePageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetAllEmployeesQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<EmployeeDto>>.Success(employees));
 
-        var cut = RenderComponent<AbsenteeismAnalysis>();
+        var cut = Render<AbsenteeismAnalysis>();
 
         cut.Markup.Should().Contain("Análisis de Ausentismo");
     }
@@ -132,7 +132,7 @@ public class AttendancePageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetAllEmployeesQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<EmployeeDto>>.Success(employees));
 
-        var cut = RenderComponent<TardinessAnalysis>();
+        var cut = Render<TardinessAnalysis>();
 
         cut.Markup.Should().Contain("Análisis de Retardos");
     }
@@ -151,7 +151,7 @@ public class AttendancePageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetAllEmployeesQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IReadOnlyList<EmployeeDto>>.Success(employees));
 
-        var cut = RenderComponent<AdvancedAttendanceReports>();
+        var cut = Render<AdvancedAttendanceReports>();
 
         cut.Markup.Should().Contain("Reportes Avanzados");
     }

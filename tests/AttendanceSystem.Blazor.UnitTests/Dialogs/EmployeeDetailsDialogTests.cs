@@ -109,7 +109,7 @@ public class EmployeeDetailsDialogTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<SendEmployeeToDeviceCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<bool>.Success(true));
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<EmployeeDetailsDialog> { { x => x.EmployeeId, employee.Id } };
         var dialogRef = await comp.InvokeAsync(() => dialogService.ShowAsync<EmployeeDetailsDialog>("Detalles", parameters));
@@ -181,7 +181,7 @@ public class EmployeeDetailsDialogTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetEmployeeByIdQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<EmployeeDto>.Failure("No encontrado"));
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<EmployeeDetailsDialog> { { x => x.EmployeeId, "MISSING" } };
         var dialogRef = await comp.InvokeAsync(() => dialogService.ShowAsync<EmployeeDetailsDialog>("Detalles", parameters));
@@ -212,7 +212,7 @@ public class EmployeeDetailsDialogTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetEmployeeAuditLogsQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception("Audit failed"));
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<EmployeeDetailsDialog> { { x => x.EmployeeId, employee.Id } };
         var dialogRef = await comp.InvokeAsync(() => dialogService.ShowAsync<EmployeeDetailsDialog>("Detalles", parameters));

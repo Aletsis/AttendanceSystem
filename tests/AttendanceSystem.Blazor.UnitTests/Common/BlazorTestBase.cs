@@ -10,7 +10,7 @@ using AttendanceSystem.Application.Features.Employees;
 
 namespace AttendanceSystem.Blazor.UnitTests.Common;
 
-public abstract class BlazorTestBase : TestContext
+public abstract class BlazorTestBase : BunitContext, IAsyncLifetime
 {
     protected Mock<IMediator> MediatorMock { get; }
     protected Mock<ISender> SenderMock { get; }
@@ -27,7 +27,7 @@ public abstract class BlazorTestBase : TestContext
         JSInterop.Mode = JSRuntimeMode.Loose;
 
         // Setup test authorization
-        var authContext = this.AddTestAuthorization();
+        var authContext = this.AddAuthorization();
         authContext.SetAuthorized("TestUser");
         authContext.SetRoles("Administrador", "Supervisor", "Usuario");
         // Caso 13: el administrador tiene todos los permisos (políticas) de la interfaz.
@@ -88,4 +88,8 @@ public abstract class BlazorTestBase : TestContext
         SenderMock.SetReturnsDefault(Task.FromResult(AttendanceSystem.Application.Common.Result<IReadOnlyList<EmployeeDto>>.Success(emptyEmployees)));
         SenderMock.SetReturnsDefault(Task.FromResult(AttendanceSystem.Application.Common.Result<AttendanceSystem.Application.Features.Employees.Queries.PaginatedEmployeesDto>.Success(emptyPaginatedEmployees)));
     }
+
+    public virtual Task InitializeAsync() => Task.CompletedTask;
+
+    Task IAsyncLifetime.DisposeAsync() => base.DisposeAsync().AsTask();
 }

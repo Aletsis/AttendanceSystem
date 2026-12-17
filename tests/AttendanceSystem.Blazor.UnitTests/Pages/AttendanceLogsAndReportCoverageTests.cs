@@ -80,7 +80,7 @@ public class AttendanceLogsAndReportCoverageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetDayAdjustmentStateQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DayAdjustmentStateDto("Matutino", true, 2, 1));
 
-        var cut = RenderComponent<AttendanceLogs>();
+        var cut = Render<AttendanceLogs>();
         cut.Markup.Should().Contain("Juan Perez");
 
         // SearchEmployees (empty & matching)
@@ -226,7 +226,7 @@ public class AttendanceLogsAndReportCoverageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetClosedPeriodsInRangeQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new[] { new AttendancePeriod(today.AddDays(-15), today) });
 
-        var cut = RenderComponent<AttendanceReport>();
+        var cut = Render<AttendanceReport>();
         cut.Markup.Should().Contain("Juan Perez");
         cut.Markup.Should().Contain("Maria Lopez");
 

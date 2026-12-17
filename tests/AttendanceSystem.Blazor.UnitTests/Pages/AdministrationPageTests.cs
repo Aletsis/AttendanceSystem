@@ -27,7 +27,7 @@ public class AdministrationPageTests : BlazorTestBase
         SenderMock.Setup(s => s.Send(It.IsAny<GetAllDevicesQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<DeviceDto>>.Success(devices));
 
-        var cut = RenderComponent<Devices>();
+        var cut = Render<Devices>();
 
         cut.Markup.Should().Contain("Dispositivos");
         cut.Markup.Should().Contain("Nuevo Dispositivo");
@@ -44,7 +44,7 @@ public class AdministrationPageTests : BlazorTestBase
         SenderMock.Setup(s => s.Send(It.IsAny<GetShiftsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<ShiftDto>>.Success(shifts));
 
-        var cut = RenderComponent<Shifts>();
+        var cut = Render<Shifts>();
 
         cut.Markup.Should().Contain("Horarios y Turnos");
         cut.Markup.Should().Contain("Turno Matutino");
@@ -61,7 +61,7 @@ public class AdministrationPageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetUsersQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(users);
 
-        var cut = RenderComponent<Users>();
+        var cut = Render<Users>();
 
         cut.Markup.Should().Contain("Gestión de Usuarios");
         cut.Markup.Should().Contain("admin");
@@ -80,7 +80,7 @@ public class AdministrationPageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetSystemConfigurationQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<SystemConfigurationDto>.Success(config));
 
-        var cut = RenderComponent<Settings>();
+        var cut = Render<Settings>();
 
         cut.Markup.Should().Contain("Configuración del Sistema");
         cut.Markup.Should().Contain("Identidad Corporativa");
@@ -100,7 +100,7 @@ public class AdministrationPageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetDownloadLogsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<DownloadLog>>.Success(new List<DownloadLog>()));
 
-        var cut = RenderComponent<Download>();
+        var cut = Render<Download>();
 
         cut.Markup.Should().Contain("Gestión de Descargas");
         cut.Markup.Should().Contain("Nueva Descarga");
@@ -117,7 +117,7 @@ public class AdministrationPageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetBackupsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<BackupDto>());
 
-        var cut = RenderComponent<Backup>();
+        var cut = Render<Backup>();
 
         cut.Markup.Should().Contain("Respaldo y Restauración");
     }

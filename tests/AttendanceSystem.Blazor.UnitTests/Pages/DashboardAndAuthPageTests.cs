@@ -55,7 +55,7 @@ public class DashboardAndAuthPageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetAttendanceReportQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(report);
 
-        var cut = RenderComponent<AttendanceSystem.Blazor.Server.Components.Pages.Index>();
+        var cut = Render<AttendanceSystem.Blazor.Server.Components.Pages.Index>();
 
         cut.Markup.Should().Contain("Panel de Control");
         cut.Markup.Should().Contain("Bienvenido al sistema de control de asistencia");
@@ -64,7 +64,7 @@ public class DashboardAndAuthPageTests : BlazorTestBase
     [Fact]
     public void LoginPage_ShouldRenderCorrectly()
     {
-        var cut = RenderComponent<Login>();
+        var cut = Render<Login>();
 
         cut.Markup.Should().Contain("BIENVENIDO");
         cut.Markup.Should().Contain("Usuario");
@@ -75,14 +75,14 @@ public class DashboardAndAuthPageTests : BlazorTestBase
     [Fact]
     public void LogoutPage_ShouldRenderRedirectingState()
     {
-        var cut = RenderComponent<Logout>();
+        var cut = Render<Logout>();
         cut.Markup.Should().NotBeNull();
     }
 
     [Fact]
     public void ErrorPage_ShouldRenderErrorMessage()
     {
-        var cut = RenderComponent<Error>();
+        var cut = Render<Error>();
         cut.Markup.Should().Contain("Error");
     }
 }

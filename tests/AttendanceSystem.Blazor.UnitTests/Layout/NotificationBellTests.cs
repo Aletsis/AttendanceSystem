@@ -21,7 +21,7 @@ public class NotificationBellTests : BlazorTestBase
     private static NotificationDto Notification(string title, string href, NotificationSeverity severity = NotificationSeverity.Error) =>
         new(Guid.NewGuid().ToString(), title, $"Detalle de {title}", DateTime.UtcNow.AddMinutes(-5), severity, href);
 
-    private IRenderedFragment RenderBell() => Render(builder =>
+    private IRenderedComponent<IComponent> RenderBell() => Render(builder =>
     {
         builder.OpenComponent<MudPopoverProvider>(0);
         builder.CloseComponent();
@@ -56,7 +56,7 @@ public class NotificationBellTests : BlazorTestBase
     public void ANotification_LeadsToItsView()
     {
         Notifications(Notification("Falló el respaldo automático", "/backup"));
-        var navigation = Services.GetRequiredService<FakeNavigationManager>();
+        var navigation = Services.GetRequiredService<BunitNavigationManager>();
 
         var cut = RenderBell();
         cut.Find(".mud-menu button").Click();

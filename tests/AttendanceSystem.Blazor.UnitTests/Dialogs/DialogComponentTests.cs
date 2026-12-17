@@ -13,7 +13,7 @@ public class DialogComponentTests : BlazorTestBase
     [Fact]
     public async Task ConfirmationDialog_ShouldRenderContentAndButtons()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<ConfirmationDialog>
         {
@@ -32,7 +32,7 @@ public class DialogComponentTests : BlazorTestBase
     [Fact]
     public async Task ConfirmDialog_ShouldRenderContentAndButtons()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<ConfirmDialog>
         {
@@ -49,7 +49,7 @@ public class DialogComponentTests : BlazorTestBase
     [Fact]
     public async Task BranchDialog_ShouldRenderFields()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<BranchDialog>
         {
@@ -74,7 +74,7 @@ public class DialogComponentTests : BlazorTestBase
                 new() { Id = Guid.NewGuid(), Name = "Ingeniero de Software" }
             }));
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<DepartmentDialog>
         {
@@ -91,7 +91,7 @@ public class DialogComponentTests : BlazorTestBase
     [Fact]
     public async Task PositionDialog_ShouldRenderFields()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<PositionDialog>
         {
@@ -109,7 +109,7 @@ public class DialogComponentTests : BlazorTestBase
     [Fact]
     public async Task FolderPickerDialog_ShouldRenderDirectoryBrowser()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<FolderPickerDialog>
         {
@@ -125,7 +125,7 @@ public class DialogComponentTests : BlazorTestBase
     [Fact]
     public async Task ShiftDialog_WithSplitShift_ShouldRenderAndSubmitCorrectBlock1Duration()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var shiftId = Guid.NewGuid();
         var parameters = new DialogParameters<ShiftDialog>

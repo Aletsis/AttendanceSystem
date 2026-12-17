@@ -18,7 +18,7 @@ public class PageSmokeTests : BlazorTestBase
             .Setup(s => s.Send(It.IsAny<GetBranchesQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<BranchDto>>.Success(new List<BranchDto>()));
 
-        var cut = RenderComponent<Branches>();
+        var cut = Render<Branches>();
         cut.Markup.Should().Contain("Sucursales");
     }
 
@@ -29,7 +29,7 @@ public class PageSmokeTests : BlazorTestBase
             .Setup(s => s.Send(It.IsAny<GetDepartmentsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<DepartmentDto>>.Success(new List<DepartmentDto>()));
 
-        var cut = RenderComponent<Departments>();
+        var cut = Render<Departments>();
         cut.Markup.Should().Contain("Departamentos");
     }
 
@@ -40,7 +40,7 @@ public class PageSmokeTests : BlazorTestBase
             .Setup(s => s.Send(It.IsAny<GetPositionsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<PositionDto>>.Success(new List<PositionDto>()));
 
-        var cut = RenderComponent<Positions>();
+        var cut = Render<Positions>();
         cut.Markup.Should().Contain("Puestos");
     }
 
@@ -55,7 +55,7 @@ public class PageSmokeTests : BlazorTestBase
             .Setup(s => s.Send(It.IsAny<GetDepartmentsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<DepartmentDto>>.Success(new List<DepartmentDto>()));
 
-        var cut = RenderComponent<Employees>();
+        var cut = Render<Employees>();
         cut.Markup.Should().Contain("Empleados");
     }
 }

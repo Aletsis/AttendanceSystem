@@ -91,7 +91,7 @@ public class DeviceDetailsDialogTests : BlazorTestBase
         _deviceQueriesMock.Setup(q => q.GetDeviceByIdAsync(device.DeviceId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(updatedDevice);
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<DeviceDetailsDialog> { { x => x.Device, device } };
 
@@ -143,7 +143,7 @@ public class DeviceDetailsDialogTests : BlazorTestBase
             FaceCapacity = 0
         };
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<DeviceDetailsDialog> { { x => x.Device, device } };
 
@@ -179,7 +179,7 @@ public class DeviceDetailsDialogTests : BlazorTestBase
         dialogMock.Setup(d => d.ShowMessageBoxAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DialogOptions>()))
             .ReturnsAsync(true);
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var realDialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<DeviceDetailsDialog> { { x => x.Device, device } };
         await comp.InvokeAsync(() => realDialogService.ShowAsync<DeviceDetailsDialog>("Detalles", parameters));
@@ -251,7 +251,7 @@ public class DeviceDetailsDialogTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<ResetDeviceToFactoryCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<DeviceDetailsDialog> { { x => x.Device, device } };
         await comp.InvokeAsync(() => dialogService.ShowAsync<DeviceDetailsDialog>("Detalles", parameters));

@@ -36,7 +36,7 @@ public class ImportDialogsTests : BlazorTestBase
     {
         ImportServiceMock.Setup(s => s.GenerateBranchesTemplate()).Returns(new byte[] { 1, 2, 3 });
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var dialogRef = await comp.InvokeAsync(() => dialogService.ShowAsync<ImportBranchesDialog>("Importar Sucursales"));
 
@@ -96,7 +96,7 @@ public class ImportDialogsTests : BlazorTestBase
     {
         ImportServiceMock.Setup(s => s.GenerateDepartmentsTemplate()).Returns(new byte[] { 1, 2, 3 });
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var dialogRef = await comp.InvokeAsync(() => dialogService.ShowAsync<ImportDepartmentsDialog>("Importar Departamentos"));
 
@@ -147,7 +147,7 @@ public class ImportDialogsTests : BlazorTestBase
     {
         ImportServiceMock.Setup(s => s.GeneratePositionsTemplate()).Returns(new byte[] { 1, 2, 3 });
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var dialogRef = await comp.InvokeAsync(() => dialogService.ShowAsync<ImportPositionsDialog>("Importar Puestos"));
 
@@ -213,7 +213,7 @@ public class ImportDialogsTests : BlazorTestBase
 
         ImportServiceMock.Setup(s => s.GenerateEmployeesTemplate()).Returns(new byte[] { 1, 2, 3 });
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var dialogRef = await comp.InvokeAsync(() => dialogService.ShowAsync<ImportEmployeesDialog>("Importar Empleados"));
 

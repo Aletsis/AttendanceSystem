@@ -73,7 +73,7 @@ public class CatalogAndCalculatePagesCoverageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetSystemConfigurationQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<SystemConfigurationDto>.Success(new SystemConfigurationDto { WorkPeriodMode = WorkPeriodMode.Weekly }));
 
-        var cut = RenderComponent<CalculateAttendance>();
+        var cut = Render<CalculateAttendance>();
 
         // Test Monthly and Fortnightly period calculations
         var cfgField = typeof(CalculateAttendance).GetField("_config", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -145,7 +145,7 @@ public class CatalogAndCalculatePagesCoverageTests : BlazorTestBase
         SenderMock.Setup(s => s.Send(It.IsAny<GetPositionsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<PositionDto>>.Success(new List<PositionDto> { pos }));
 
-        var cut = RenderComponent<Positions>();
+        var cut = Render<Positions>();
 
         var searchField = typeof(Positions).GetField("_searchString", BindingFlags.Instance | BindingFlags.NonPublic)!;
         InvokePrivate(cut.Instance, "FilterFunc", pos).Should().Be(true);
@@ -205,7 +205,7 @@ public class CatalogAndCalculatePagesCoverageTests : BlazorTestBase
         SenderMock.Setup(s => s.Send(It.IsAny<GetDepartmentsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<DepartmentDto>>.Success(new List<DepartmentDto> { dept }));
 
-        var cut = RenderComponent<Departments>();
+        var cut = Render<Departments>();
 
         var searchField = typeof(Departments).GetField("_searchString", BindingFlags.Instance | BindingFlags.NonPublic)!;
         InvokePrivate(cut.Instance, "FilterFunc", dept).Should().Be(true);
@@ -265,7 +265,7 @@ public class CatalogAndCalculatePagesCoverageTests : BlazorTestBase
         SenderMock.Setup(s => s.Send(It.IsAny<GetShiftsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<ShiftDto>>.Success(new List<ShiftDto> { shift }));
 
-        var cut = RenderComponent<Shifts>();
+        var cut = Render<Shifts>();
 
         var searchField = typeof(Shifts).GetField("_searchString", BindingFlags.Instance | BindingFlags.NonPublic)!;
         InvokePrivate(cut.Instance, "FilterFunc", shift).Should().Be(true);
@@ -319,7 +319,7 @@ public class CatalogAndCalculatePagesCoverageTests : BlazorTestBase
         SenderMock.Setup(s => s.Send(It.IsAny<GetBranchesQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<BranchDto>>.Success(new List<BranchDto> { branch }));
 
-        var cut = RenderComponent<Branches>();
+        var cut = Render<Branches>();
 
         var searchField = typeof(Branches).GetField("_searchString", BindingFlags.Instance | BindingFlags.NonPublic)!;
         InvokePrivate(cut.Instance, "FilterFunc", branch).Should().Be(true);

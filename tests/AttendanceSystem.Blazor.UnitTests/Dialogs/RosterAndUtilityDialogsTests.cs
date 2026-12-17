@@ -41,7 +41,7 @@ public class RosterAndUtilityDialogsTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<AssignShiftRosterCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Guid.NewGuid());
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var dRef = await comp.InvokeAsync(() => dialogService.ShowAsync<RosterProjectionDialog>("Proyección",
             new DialogParameters<RosterProjectionDialog>
@@ -93,7 +93,7 @@ public class RosterAndUtilityDialogsTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GenerateRotationPatternCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(90);
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
 
         // 1. Preselected employee with 4x3 scheme -> submit
@@ -138,7 +138,7 @@ public class RosterAndUtilityDialogsTests : BlazorTestBase
             new() { Date = DateTime.Today.AddDays(-1), ShiftName = "Matutino", CheckIn = "08:00", CheckOut = "17:00", LateMinutes = 0, OvertimeMinutes = 60, WorkedHours = "09:00", DailyAttendanceId = id2, IsRestDay = false }
         };
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
 
         // Retardos, HorasExtra, DescansoTrabajado
@@ -170,7 +170,7 @@ public class RosterAndUtilityDialogsTests : BlazorTestBase
     [Fact]
     public async Task AttendanceHistoryDialog_ShowsEntriesAndEmptyState()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
 
         MediatorMock.Setup(m => m.Send(It.IsAny<GetAttendanceHistoryQuery>(), It.IsAny<CancellationToken>()))
@@ -208,7 +208,7 @@ public class RosterAndUtilityDialogsTests : BlazorTestBase
     [Fact]
     public async Task EffectiveDateDialog_RendersImpactAndReturnsChosenDate()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
 
         var effRef = await comp.InvokeAsync(() => dialogService.ShowAsync<EffectiveDateDialog>("Fecha de vigencia",
@@ -238,7 +238,7 @@ public class RosterAndUtilityDialogsTests : BlazorTestBase
     [Fact]
     public async Task ManualLogDialog_SubmitsWhenReasonProvided()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
 
         var mlRef = await comp.InvokeAsync(() => dialogService.ShowAsync<ManualLogDialog>("Marcaje Manual",
@@ -257,7 +257,7 @@ public class RosterAndUtilityDialogsTests : BlazorTestBase
     [Fact]
     public async Task ChangeShiftDialog_SubmitsSelectedShift()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
 
         var shiftId = Guid.NewGuid();

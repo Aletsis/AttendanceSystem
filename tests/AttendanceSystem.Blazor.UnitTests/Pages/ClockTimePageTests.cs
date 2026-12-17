@@ -66,7 +66,7 @@ public class ClockTimePageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<ResolveClockAlertCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
 
-        var cut = RenderComponent<ClockTime>();
+        var cut = Render<ClockTime>();
 
         cut.Markup.Should().Contain("Hora desfasada");
         cut.Markup.Should().Contain("Cuarentena");
@@ -83,7 +83,7 @@ public class ClockTimePageTests : BlazorTestBase
 
         // Empty alerts state
         SetupClockTimeData(alerts: new List<ClockAlertDto>(), quarantine: new List<QuarantinedPunchDto>(), history: new List<PunchTimeCorrectionDto>());
-        var emptyCut = RenderComponent<ClockTime>();
+        var emptyCut = Render<ClockTime>();
         emptyCut.Markup.Should().Contain("No hay alertas de reloj pendientes.");
     }
 
@@ -98,7 +98,7 @@ public class ClockTimePageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<DiscardQuarantinedPunchCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
 
-        var cut = RenderComponent<ClockTime>();
+        var cut = Render<ClockTime>();
 
         // Switch to Cuarentena tab
         var qTab = cut.FindAll(".mud-tab").First(t => t.TextContent.Contains("Cuarentena"));
@@ -167,8 +167,8 @@ public class ClockTimePageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.Is<CorrectDevicePunchTimesCommand>(c => c.Apply), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<PunchCorrectionResultDto>.Success(appliedResult));
 
-        var dialogProvider = RenderComponent<MudDialogProvider>();
-        var cut = RenderComponent<ClockTime>();
+        var dialogProvider = Render<MudDialogProvider>();
+        var cut = Render<ClockTime>();
 
         // Switch to Corregir marcajes tab
         var fixTab = cut.FindAll(".mud-tab").First(t => t.TextContent.Contains("Corregir marcajes"));

@@ -25,7 +25,7 @@ public class OrganizationPageTests : BlazorTestBase
             .Setup(s => s.Send(It.IsAny<GetBranchesQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<BranchDto>>.Success(branches));
 
-        var cut = RenderComponent<Branches>();
+        var cut = Render<Branches>();
 
         cut.Markup.Should().Contain("Sucursales");
         cut.Markup.Should().Contain("Sucursal Norte");
@@ -46,7 +46,7 @@ public class OrganizationPageTests : BlazorTestBase
             .Setup(s => s.Send(It.IsAny<GetDepartmentsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<DepartmentDto>>.Success(departments));
 
-        var cut = RenderComponent<Departments>();
+        var cut = Render<Departments>();
 
         cut.Markup.Should().Contain("Departamentos");
         cut.Markup.Should().Contain("Recursos Humanos");
@@ -66,7 +66,7 @@ public class OrganizationPageTests : BlazorTestBase
             .Setup(s => s.Send(It.IsAny<GetPositionsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<PositionDto>>.Success(positions));
 
-        var cut = RenderComponent<Positions>();
+        var cut = Render<Positions>();
 
         cut.Markup.Should().Contain("Puestos");
         cut.Markup.Should().Contain("Gerente de Operaciones");
@@ -87,7 +87,7 @@ public class OrganizationPageTests : BlazorTestBase
             .Setup(s => s.Send(It.IsAny<GetDepartmentsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<DepartmentDto>>.Success(depts));
 
-        var cut = RenderComponent<Employees>();
+        var cut = Render<Employees>();
 
         cut.Markup.Should().Contain("Empleados");
         cut.Markup.Should().Contain("Nuevo Empleado");

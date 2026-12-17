@@ -66,7 +66,7 @@ public class EmployeeDialogRotationTests : BlazorTestBase
 
     private async Task<EmployeeDialogResult> SaveRotatingEmployeeAsync(bool openEditor)
     {
-        var provider = RenderComponent<MudDialogProvider>();
+        var provider = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<EmployeeDialog>
         {
