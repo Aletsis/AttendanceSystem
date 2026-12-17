@@ -168,7 +168,7 @@ jobs:
           Get-Content ".\Artifacts\SHA256SUMS.txt"
 
       - name: Upload Release Artifacts (Backup)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-artifacts-v${{ env.VERSION }}
           path: ./Artifacts
