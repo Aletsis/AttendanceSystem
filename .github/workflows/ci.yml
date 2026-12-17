@@ -71,7 +71,7 @@ jobs:
           --logger "trx;LogFileName=test-results.trx"
 
       - name: Upload Test Results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-results
@@ -79,7 +79,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Coverage Data (Windows)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: success()
         with:
           name: coverage-windows
@@ -157,7 +157,7 @@ jobs:
           --results-directory ./TestResults
 
       - name: Upload PostgreSQL Test Results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: postgres-test-results
@@ -165,7 +165,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Coverage Data (PostgreSQL)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: success()
         with:
           name: coverage-postgres
@@ -243,7 +243,7 @@ jobs:
           PY
 
       - name: Upload Merged Coverage Report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: coverage-report
