@@ -48,7 +48,7 @@ public class DialogsCoverageTests : BlazorTestBase
         try
         {
             var mudDialogMock = new Mock<IMudDialogInstance>();
-            var cut = RenderComponent<FolderPickerDialog>(p => p
+            var cut = Render<FolderPickerDialog>(p => p
                 .AddCascadingValue(mudDialogMock.Object)
                 .Add(x => x.InitialPath, tempRoot));
 
@@ -85,7 +85,7 @@ public class DialogsCoverageTests : BlazorTestBase
             mudDialogMock.Verify(d => d.Cancel(), Times.Once);
 
             // Non-existent relative InitialPath fallback
-            var cut2 = RenderComponent<FolderPickerDialog>(p => p
+            var cut2 = Render<FolderPickerDialog>(p => p
                 .AddCascadingValue(mudDialogMock.Object)
                 .Add(x => x.InitialPath, "non_existent_relative_dir"));
             cut2.Should().NotBeNull();
@@ -112,7 +112,7 @@ public class DialogsCoverageTests : BlazorTestBase
         };
 
         // 1. Create Matutino + Cancel + empty name guard + GetShiftTypeName
-        var cut1 = RenderComponent<ShiftDialog>(p => p
+        var cut1 = Render<ShiftDialog>(p => p
             .AddCascadingValue(mudDialogMock.Object)
             .Add(x => x.AvailableShifts, new List<ShiftDto> { baseShift }));
         InvokePrivate(cut1.Instance, "Submit"); // empty name -> returns early
@@ -126,7 +126,7 @@ public class DialogsCoverageTests : BlazorTestBase
         }
 
         // 2. Edit Flexible (Daily with entry window + Weekly without entry window)
-        var cutFlex = RenderComponent<ShiftDialog>(p => p
+        var cutFlex = Render<ShiftDialog>(p => p
             .AddCascadingValue(mudDialogMock.Object)
             .Add(x => x.ShiftId, Guid.NewGuid())
             .Add(x => x.Name, "Flex")
@@ -142,7 +142,7 @@ public class DialogsCoverageTests : BlazorTestBase
         InvokePrivate(cutFlex.Instance, "Submit");
 
         // 3. Edit Partido (double block)
-        var cutPartido = RenderComponent<ShiftDialog>(p => p
+        var cutPartido = Render<ShiftDialog>(p => p
             .AddCascadingValue(mudDialogMock.Object)
             .Add(x => x.ShiftId, Guid.NewGuid())
             .Add(x => x.Name, "Partido")
@@ -157,14 +157,14 @@ public class DialogsCoverageTests : BlazorTestBase
         var allDays = Enum.GetValues<DayOfWeek>()
             .Select(d => new ShiftDayDto(d, baseShift.StartTime, baseShift.EndTime, baseShift.WorkHours, ShiftType.Matutino, baseShift.Id, baseShift.Name))
             .ToList();
-        var cutMixMissing = RenderComponent<ShiftDialog>(p => p
+        var cutMixMissing = Render<ShiftDialog>(p => p
             .AddCascadingValue(mudDialogMock.Object)
             .Add(x => x.Name, "Mixto Incompleto")
             .Add(x => x.ShiftType, ShiftType.Mixto)
             .Add(x => x.AvailableShifts, new List<ShiftDto> { baseShift }));
         InvokePrivate(cutMixMissing.Instance, "Submit"); // fails missing days check
 
-        var cutMixOk = RenderComponent<ShiftDialog>(p => p
+        var cutMixOk = Render<ShiftDialog>(p => p
             .AddCascadingValue(mudDialogMock.Object)
             .Add(x => x.Name, "Mixto Completo")
             .Add(x => x.ShiftType, ShiftType.Mixto)
@@ -211,7 +211,7 @@ public class DialogsCoverageTests : BlazorTestBase
         var mudDialogMock = new Mock<IMudDialogInstance>();
 
         // 1. Create internal employee: validation guards -> duplicate ID -> success
-        var cutCreate = RenderComponent<EmployeeDialog>(p => p.AddCascadingValue(mudDialogMock.Object));
+        var cutCreate = Render<EmployeeDialog>(p => p.AddCascadingValue(mudDialogMock.Object));
         await cutCreate.InvokeAsync(() => InvokePrivateAsync(cutCreate.Instance, "Submit")); // missing required fields
 
         // Fill base fields but missing dept/pos/gender
@@ -252,7 +252,7 @@ public class DialogsCoverageTests : BlazorTestBase
                 new() { Id = extEmpId, EmployeeNumber = "900", BranchId = extBranchId }
             }));
 
-        var cutExtCreate = RenderComponent<EmployeeDialog>(p => p
+        var cutExtCreate = Render<EmployeeDialog>(p => p
             .AddCascadingValue(mudDialogMock.Object)
             .Add(x => x.BranchId, extBranchId)
             .Add(x => x.Id, "900")
@@ -263,7 +263,7 @@ public class DialogsCoverageTests : BlazorTestBase
         cutExtCreate.Instance.Id = "901";
         await cutExtCreate.InvokeAsync(() => InvokePrivateAsync(cutExtCreate.Instance, "Submit")); // create external ok
 
-        var cutExtEdit = RenderComponent<EmployeeDialog>(p => p
+        var cutExtEdit = Render<EmployeeDialog>(p => p
             .AddCascadingValue(mudDialogMock.Object)
             .Add(x => x.ExternalEmployeeId, extEmpId)
             .Add(x => x.EmployeeId, extEmpId.ToString())
@@ -282,7 +282,7 @@ public class DialogsCoverageTests : BlazorTestBase
             .ReturnsAsync(Result<IEnumerable<PositionDto>>.Failure("err"));
         SenderMock.Setup(s => s.Send(It.IsAny<GetShiftsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<ShiftDto>>.Failure("err"));
-        var cutFail = RenderComponent<EmployeeDialog>(p => p.AddCascadingValue(mudDialogMock.Object));
+        var cutFail = Render<EmployeeDialog>(p => p.AddCascadingValue(mudDialogMock.Object));
         cutFail.Should().NotBeNull();
 
         mudDialogMock.Verify(d => d.Close(It.IsAny<DialogResult>()), Times.AtLeast(3));

@@ -37,7 +37,7 @@ public class ManualLogsPageTests : BlazorTestBase
 
         // Act: Render the ManualLogs razor component
         // This exercises BuildRenderTree and the MudSelect with MultiSelectionTextFunc
-        var cut = RenderComponent<ManualLogs>();
+        var cut = Render<ManualLogs>();
 
         // Assert: Verify component rendered properly without crashing
         cut.Markup.Should().Contain("Registro Manual de Logs");

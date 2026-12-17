@@ -8,7 +8,7 @@ public class LayoutComponentTests : BlazorTestBase
     [Fact]
     public void NavMenu_ShouldRenderNavigationLinks()
     {
-        var cut = RenderComponent<NavMenu>();
+        var cut = Render<NavMenu>();
 
         cut.Markup.Should().Contain("Inicio");
         cut.Markup.Should().Contain("Gestión de personal");
@@ -25,7 +25,7 @@ public class LayoutComponentTests : BlazorTestBase
     [Fact]
     public void LoginLayout_ShouldRenderBodyContent()
     {
-        var cut = RenderComponent<LoginLayout>(parameters => parameters
+        var cut = Render<LoginLayout>(parameters => parameters
             .Add(p => p.Body, (Microsoft.AspNetCore.Components.RenderFragment)(builder =>
             {
                 builder.AddContent(0, "Contenido de Login");
@@ -38,7 +38,7 @@ public class LayoutComponentTests : BlazorTestBase
     [Fact]
     public void MainLayout_ShouldRenderAppBarAndProviders()
     {
-        var cut = RenderComponent<MainLayout>(parameters => parameters
+        var cut = Render<MainLayout>(parameters => parameters
             .Add(p => p.Body, (Microsoft.AspNetCore.Components.RenderFragment)(builder =>
             {
                 builder.AddContent(0, "Contenido Principal");

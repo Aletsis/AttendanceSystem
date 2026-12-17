@@ -118,7 +118,7 @@ public class EmployeesPageCoverageTests : BlazorTestBase
 
         var nav = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
         nav.NavigateTo("/employees?buscar=Juan");
-        var cut = RenderComponent<Employees>();
+        var cut = Render<Employees>();
         cut.Markup.Should().Contain("Juan Perez");
 
         // Search
@@ -243,7 +243,7 @@ public class EmployeesPageCoverageTests : BlazorTestBase
 
         var nav = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
         nav.NavigateTo("/employees?alta=999");
-        var cut = RenderComponent<Employees>();
+        var cut = Render<Employees>();
 
         // Switch to external tab
         await cut.InvokeAsync(() => InvokePrivateAsync(cut.Instance, "OnTabChanged", 1));

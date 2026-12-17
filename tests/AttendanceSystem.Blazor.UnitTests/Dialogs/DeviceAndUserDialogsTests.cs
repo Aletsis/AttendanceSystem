@@ -39,7 +39,7 @@ public class DeviceAndUserDialogsTests : BlazorTestBase
     [Fact]
     public async Task DeviceDialog_CreateAndEdit_ZKTecoAndHikvision_SubmitsCommands()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
 
         // 1. Create ZKTeco -> switch to Hikvision -> switch back to ZKTeco ADMS -> submit
@@ -97,7 +97,7 @@ public class DeviceAndUserDialogsTests : BlazorTestBase
                 new() { Id = branchId, Code = "01", Name = "Matriz" }
             }));
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<SendBranchEmployeesToDeviceDialog>
         {
@@ -149,7 +149,7 @@ public class DeviceAndUserDialogsTests : BlazorTestBase
     [Fact]
     public async Task SendEmployeeToDeviceDialog_CoversEmptyErrorAndSendSuccess()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
 
         // 1. Empty devices
@@ -203,7 +203,7 @@ public class DeviceAndUserDialogsTests : BlazorTestBase
     [Fact]
     public async Task UserDialog_CreateEditBuiltInAdminAndError_CoversAllBranches()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
 
         // 1. Creation mode
@@ -240,7 +240,7 @@ public class DeviceAndUserDialogsTests : BlazorTestBase
     [Fact]
     public async Task DeviceDiscoveryDialog_CoversEmptyErrorSingleAndMultiSelection()
     {
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
 
         // 1. Error then empty then single pre-selected
@@ -279,7 +279,7 @@ public class DeviceAndUserDialogsTests : BlazorTestBase
                 new() { EmployeeId = "101", EmployeeName = "Mario", CheckTime = DateTime.Now, VerifyMethod = "Huella", EntryType = "Entrada" }
             });
 
-        var comp = RenderComponent<MudDialogProvider>();
+        var comp = Render<MudDialogProvider>();
         var dialogService = Services.GetRequiredService<IDialogService>();
         var dRef = await comp.InvokeAsync(() => dialogService.ShowAsync<DownloadLogDetailsDialog>("Detalles",
             new DialogParameters<DownloadLogDetailsDialog>

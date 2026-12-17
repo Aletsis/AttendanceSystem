@@ -31,7 +31,7 @@ public class OperationalPagesTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetLunchBoardQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(entries);
 
-        var cut = RenderComponent<LunchBoard>();
+        var cut = Render<LunchBoard>();
 
         cut.Markup.Should().Contain("Juan Carlos");
         cut.Markup.Should().Contain("Ana María");
@@ -60,7 +60,7 @@ public class OperationalPagesTests : BlazorTestBase
         // Empty state
         MediatorMock.Setup(m => m.Send(It.IsAny<GetLunchBoardQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<LunchBoardEntryDto>());
-        var emptyCut = RenderComponent<LunchBoard>();
+        var emptyCut = Render<LunchBoard>();
         emptyCut.Markup.Should().Contain("Nadie está en su comida");
 
         await cut.Instance.DisposeAsync();
@@ -90,7 +90,7 @@ public class OperationalPagesTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetRosterEmployeesQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(rosterEmployees);
 
-        var cut = RenderComponent<Roster>();
+        var cut = Render<Roster>();
 
         cut.Markup.Should().Contain("Carlos Ruiz");
         cut.Markup.Should().Contain("Sin proyección generada");
@@ -126,8 +126,8 @@ public class OperationalPagesTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<ReopenPeriodCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
 
-        var dialogProvider = RenderComponent<MudDialogProvider>();
-        var cut = RenderComponent<PeriodClosures>();
+        var dialogProvider = Render<MudDialogProvider>();
+        var cut = Render<PeriodClosures>();
 
         cut.Markup.Should().Contain("En curso");
         cut.Markup.Should().Contain("Abierto");
@@ -177,7 +177,7 @@ public class OperationalPagesTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetUnmatchedPunchesQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(rows);
 
-        var cut = RenderComponent<UnmatchedPunches>();
+        var cut = Render<UnmatchedPunches>();
 
         cut.Markup.Should().Contain("No registrado");
         cut.Markup.Should().Contain("Antes del ingreso");
@@ -201,7 +201,7 @@ public class OperationalPagesTests : BlazorTestBase
     [Fact]
     public async Task ChangePasswordPage_ValidatesAndSubmitsSuccessAndFailure()
     {
-        var cut = RenderComponent<ChangePassword>();
+        var cut = Render<ChangePassword>();
         var fields = cut.FindComponents<MudTextField<string>>();
 
         // Fill mismatching passwords

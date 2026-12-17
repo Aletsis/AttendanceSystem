@@ -69,7 +69,7 @@ public class SettingsAndDevicesCoverageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetSystemConfigurationQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<SystemConfigurationDto>.Success(config));
 
-        var cut = RenderComponent<Settings>();
+        var cut = Render<Settings>();
         cut.Markup.Should().Contain("Configuración del Sistema");
 
         // UploadLogo: >2MB, valid, exception
@@ -201,7 +201,7 @@ public class SettingsAndDevicesCoverageTests : BlazorTestBase
         SenderMock.Setup(s => s.Send(It.IsAny<GetAllDevicesQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<IEnumerable<DeviceDto>>.Success(new List<DeviceDto> { dev1, dev2 }));
 
-        var cut = RenderComponent<Devices>();
+        var cut = Render<Devices>();
         cut.Markup.Should().Contain("Reloj Entrada");
 
         // FilterFunc

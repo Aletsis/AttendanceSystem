@@ -63,7 +63,7 @@ public class BackupPageCoverageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetSystemConfigurationQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<SystemConfigurationDto>.Success(new SystemConfigurationDto { BackupDirectory = "/backups" }));
 
-        var cut = RenderComponent<Backup>();
+        var cut = Render<Backup>();
         cut.Markup.Should().Contain("full_2026.bak");
         cut.Markup.Should().Contain("snap_2026.bak");
 
@@ -176,7 +176,7 @@ public class BackupPageCoverageTests : BlazorTestBase
         MediatorMock.Setup(m => m.Send(It.IsAny<GetDatabaseConnectionInfoQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception("db err"));
 
-        var cut = RenderComponent<Backup>();
+        var cut = Render<Backup>();
         cut.Markup.Should().Contain("No hay respaldos disponibles");
     }
 }
