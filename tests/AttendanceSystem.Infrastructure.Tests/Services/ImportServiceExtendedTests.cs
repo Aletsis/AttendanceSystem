@@ -199,6 +199,7 @@ public class ImportServiceExtendedTests
         {
             ws.Cell(1, 1).Value = "ID";
             ws.Cell(1, 10).Value = "Horario";
+            ws.Cell(1, 11).Value = "CURP";
 
             // Row 2: Valid with DateTime hireDate
             ws.Cell(2, 1).Value = "1001";
@@ -211,6 +212,7 @@ public class ImportServiceExtendedTests
             ws.Cell(2, 8).Value = new DateTime(2024, 5, 1);
             ws.Cell(2, 9).Value = "Male";
             ws.Cell(2, 10).Value = " Matutino ";
+            ws.Cell(2, 11).Value = " pelj900115hdfrns01 ";
 
             // Row 3: String invalid hireDate -> defaults to Today
             ws.Cell(3, 1).Value = "1002";
@@ -218,23 +220,34 @@ public class ImportServiceExtendedTests
             ws.Cell(3, 3).Value = "Lopez";
             ws.Cell(3, 8).Value = "bad-date";
             ws.Cell(3, 10).Value = "Vespertino";
+            ws.Cell(3, 11).Value = "LOXA950512MDFRNS01";
 
             // Row 4: Missing schedule -> error
             ws.Cell(4, 1).Value = "1003";
             ws.Cell(4, 2).Value = "Luis";
             ws.Cell(4, 10).Value = "";
+            ws.Cell(4, 11).Value = "RALL880320HDFRNS01";
 
             // Row 5: Blank ID -> skipped
             ws.Cell(5, 1).Value = "";
             ws.Cell(5, 2).Value = "Skip";
+
+            // Row 6: Missing CURP -> error
+            ws.Cell(6, 1).Value = "1004";
+            ws.Cell(6, 2).Value = "Carlos";
+            ws.Cell(6, 10).Value = "Matutino";
+            ws.Cell(6, 11).Value = "";
         });
 
         var result = await _sut.ParseEmployeesAsync(ms);
         result.ValidEntries.Should().HaveCount(2);
         result.ValidEntries[0].ScheduleName.Should().Be("Matutino");
+        result.ValidEntries[0].Curp.Should().Be("PELJ900115HDFRNS01");
         result.ValidEntries[0].HireDate.Should().Be(new DateTime(2024, 5, 1));
         result.ValidEntries[1].HireDate.Should().Be(DateTime.Today);
-        result.Errors.Should().ContainSingle(e => e.Contains("1003"));
+        result.ValidEntries[1].Curp.Should().Be("LOXA950512MDFRNS01");
+        result.Errors.Should().Contain(e => e.Contains("1003"));
+        result.Errors.Should().Contain(e => e.Contains("1004") && e.Contains("CURP"));
 
         using var empty = BuildWorkbook(_ => { });
         (await _sut.ParseEmployeesAsync(empty)).ValidEntries.Should().BeEmpty();

@@ -55,6 +55,7 @@ public sealed class GetAllEmployeesQueryHandler : IRequestHandler<GetAllEmployee
                 FirstName = e.FirstName,
                 LastName = e.LastName,
                 FullName = e.GetFullName(),
+                Curp = e.Curp,
                 Email = e.Email ?? string.Empty,
                 PhoneNumber = e.PhoneNumber,
                 HireDate = e.HireDate,

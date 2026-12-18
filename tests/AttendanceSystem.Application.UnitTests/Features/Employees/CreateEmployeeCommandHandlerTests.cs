@@ -79,7 +79,8 @@ public class CreateEmployeeCommandHandlerTests
             OvertimeCalculationMethod: OvertimeCalculationMethod.NoRounding,
             OvertimeCapType: OvertimeCapType.Daily,
             OvertimeCapMinutes: null,
-            CalculateOvertimeBeforeEntry: false);
+            CalculateOvertimeBeforeEntry: false,
+            Curp: "PELJ900115HDFRNS01");
 
         _employeeRepoMock
             .Setup(r => r.ExistsAsync(EmployeeId.From("EMP-001"), It.IsAny<CancellationToken>()))
@@ -117,7 +118,8 @@ public class CreateEmployeeCommandHandlerTests
             OvertimeCalculationMethod: OvertimeCalculationMethod.NoRounding,
             OvertimeCapType: OvertimeCapType.Daily,
             OvertimeCapMinutes: null,
-            CalculateOvertimeBeforeEntry: false);
+            CalculateOvertimeBeforeEntry: false,
+            Curp: "PELJ900115HDFRNS01");
 
         _employeeRepoMock
             .Setup(r => r.ExistsAsync(It.IsAny<EmployeeId>(), It.IsAny<CancellationToken>()))
@@ -158,7 +160,8 @@ public class CreateEmployeeCommandHandlerTests
             OvertimeCalculationMethod: OvertimeCalculationMethod.NoRounding,
             OvertimeCapType: OvertimeCapType.Daily,
             OvertimeCapMinutes: null,
-            CalculateOvertimeBeforeEntry: false);
+            CalculateOvertimeBeforeEntry: false,
+            Curp: "PELJ900115HDFRNS01");
 
         _employeeRepoMock
             .Setup(r => r.ExistsAsync(It.IsAny<EmployeeId>(), It.IsAny<CancellationToken>()))
@@ -206,7 +209,8 @@ public class CreateEmployeeCommandHandlerTests
             OvertimeCalculationMethod: OvertimeCalculationMethod.NoRounding,
             OvertimeCapType: OvertimeCapType.Daily,
             OvertimeCapMinutes: null,
-            CalculateOvertimeBeforeEntry: false);
+            CalculateOvertimeBeforeEntry: false,
+            Curp: "PELJ900115HDFRNS01");
 
         _employeeRepoMock
             .Setup(r => r.ExistsAsync(It.IsAny<EmployeeId>(), It.IsAny<CancellationToken>()))
@@ -258,7 +262,8 @@ public class CreateEmployeeCommandHandlerTests
             OvertimeCalculationMethod: OvertimeCalculationMethod.NoRounding,
             OvertimeCapType: OvertimeCapType.Daily,
             OvertimeCapMinutes: 120,
-            CalculateOvertimeBeforeEntry: false);
+            CalculateOvertimeBeforeEntry: false,
+            Curp: "  tola920310mdfrns01  ");
 
         _employeeRepoMock
             .Setup(r => r.ExistsAsync(It.IsAny<EmployeeId>(), It.IsAny<CancellationToken>()))
@@ -289,13 +294,92 @@ public class CreateEmployeeCommandHandlerTests
         result.Value!.Id.Should().Be("EMP-003");
         result.Value.FirstName.Should().Be("Laura");
         result.Value.LastName.Should().Be("Torres");
+        result.Value.Curp.Should().Be("TOLA920310MDFRNS01");
         result.Value.Email.Should().Be("laura@empresa.com");
         result.Value.BranchName.Should().Be("Sucursal Matriz");
         result.Value.DepartmentName.Should().Be("Sistemas");
         result.Value.PositionName.Should().Be("Desarrollador");
         result.Value.ScheduleName.Should().Be("Matutino");
 
-        _employeeRepoMock.Verify(r => r.Add(It.Is<Employee>(e => e.Id.Value == "EMP-003")), Times.Once);
+        _employeeRepoMock.Verify(r => r.Add(It.Is<Employee>(e => e.Id.Value == "EMP-003" && e.Curp == "TOLA920310MDFRNS01")), Times.Once);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_WhenCurpIsMissing_ShouldReturnFailure()
+    {
+        var command = new CreateEmployeeCommand(
+            Id: "EMP-006",
+            FirstName: "Luis",
+            LastName: "Ramirez",
+            Email: null,
+            PhoneNumber: null,
+            HireDate: new DateTime(2025, 2, 1),
+            Gender: Gender.Male,
+            BranchId: _sampleBranch.Id.Value.ToString(),
+            DepartmentId: _sampleDepartment.Id.Value.ToString(),
+            PositionId: _samplePosition.Id.Value.ToString(),
+            ShiftType: ShiftType.Matutino,
+            ScheduleId: _sampleShift.Id.Value.ToString(),
+            RestDay: 0,
+            OvertimeAuthorized: false,
+            OvertimeCalculationMethod: OvertimeCalculationMethod.NoRounding,
+            OvertimeCapType: OvertimeCapType.None,
+            OvertimeCapMinutes: null,
+            CalculateOvertimeBeforeEntry: false,
+            Curp: null);
+
+        _employeeRepoMock
+            .Setup(r => r.ExistsAsync(It.IsAny<EmployeeId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("CURP es requerida");
+        _employeeRepoMock.Verify(r => r.Add(It.IsAny<Employee>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenCurpAlreadyBelongsToAnotherEmployee_ShouldReturnFailureWithOwnerInfo()
+    {
+        var existing = Employee.Create(
+            EmployeeId.From("1042"), "Pedro", "Lopez", null, null, new DateTime(2024, 1, 1),
+            Gender.Male, _sampleBranch.Id, _sampleDepartment.Id, _samplePosition.Id, ShiftType.Matutino,
+            curp: "PELJ900115HDFRNS01");
+
+        var command = new CreateEmployeeCommand(
+            Id: "EMP-007",
+            FirstName: "Juan",
+            LastName: "Perez",
+            Email: null,
+            PhoneNumber: null,
+            HireDate: new DateTime(2025, 2, 1),
+            Gender: Gender.Male,
+            BranchId: _sampleBranch.Id.Value.ToString(),
+            DepartmentId: _sampleDepartment.Id.Value.ToString(),
+            PositionId: _samplePosition.Id.Value.ToString(),
+            ShiftType: ShiftType.Matutino,
+            ScheduleId: _sampleShift.Id.Value.ToString(),
+            RestDay: 0,
+            OvertimeAuthorized: false,
+            OvertimeCalculationMethod: OvertimeCalculationMethod.NoRounding,
+            OvertimeCapType: OvertimeCapType.None,
+            OvertimeCapMinutes: null,
+            CalculateOvertimeBeforeEntry: false,
+            Curp: "pelj900115hdfrns01");
+
+        _employeeRepoMock
+            .Setup(r => r.ExistsAsync(It.IsAny<EmployeeId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        _employeeRepoMock
+            .Setup(r => r.GetByCurpAsync("PELJ900115HDFRNS01", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existing);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("1042").And.Contain("Pedro Lopez");
+        _employeeRepoMock.Verify(r => r.Add(It.IsAny<Employee>()), Times.Never);
     }
 }

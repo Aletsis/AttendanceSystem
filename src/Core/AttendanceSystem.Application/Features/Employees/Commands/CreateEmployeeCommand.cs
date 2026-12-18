@@ -39,7 +39,8 @@ public sealed record CreateEmployeeCommand(
     string? DevicePassword = null,
     string? Photo = null,
     DevicePrivilege DevicePrivilege = DevicePrivilege.User,
-    List<int>? RestDays = null) : IRequest<Result<EmployeeDto>>;
+    List<int>? RestDays = null,
+    string? Curp = null) : IRequest<Result<EmployeeDto>>;
 
 public sealed class CreateEmployeeCommandHandler : IRequestHandler<CreateEmployeeCommand, Result<EmployeeDto>>
 {
@@ -96,6 +97,17 @@ public sealed class CreateEmployeeCommandHandler : IRequestHandler<CreateEmploye
             if (await _employeeRepository.ExistsAsync(employeeId, cancellationToken))
             {
                 return Result<EmployeeDto>.Failure($"Ya existe un empleado con el ID {request.Id}");
+            }
+
+            if (CurpValidator.Validate(request.Curp, required: true) is { } curpError)
+            {
+                return Result<EmployeeDto>.Failure(curpError);
+            }
+
+            var normalizedCurp = CurpValidator.Normalize(request.Curp)!;
+            if (await _employeeRepository.GetByCurpAsync(normalizedCurp, cancellationToken) is { } existingByCurp)
+            {
+                return Result<EmployeeDto>.Failure($"La CURP '{normalizedCurp}' ya está registrada para el empleado {existingByCurp.Id.Value} - {existingByCurp.GetFullName()}.");
             }
 
             // Validar que existan las entidades relacionadas
@@ -177,7 +189,8 @@ public sealed class CreateEmployeeCommandHandler : IRequestHandler<CreateEmploye
                 request.DevicePassword,
                 request.Photo,
                 request.DevicePrivilege,
-                restDays);
+                restDays,
+                curp: normalizedCurp);
 
             _employeeRepository.Add(employee);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -191,6 +204,7 @@ public sealed class CreateEmployeeCommandHandler : IRequestHandler<CreateEmploye
                 FirstName = employee.FirstName,
                 LastName = employee.LastName,
                 FullName = employee.GetFullName(),
+                Curp = employee.Curp,
                 Email = employee.Email ?? string.Empty,
                 PhoneNumber = employee.PhoneNumber,
                 HireDate = employee.HireDate,

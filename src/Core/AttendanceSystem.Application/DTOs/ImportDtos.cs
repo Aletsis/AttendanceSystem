@@ -31,5 +31,6 @@ public sealed record ImportEmployeeDto(
     string PositionName,
     string Gender,
     DateTime HireDate,
-    string? ScheduleName = null
+    string? ScheduleName = null,
+    string? Curp = null
 );

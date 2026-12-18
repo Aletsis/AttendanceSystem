@@ -211,6 +211,7 @@ public class ReportExportServiceExtendedTests
                 Id = "1001",
                 FirstName = "Ana",
                 LastName = "Lopez",
+                Curp = "LOXA950512MDFRNS01",
                 Email = "ana@example.com",
                 PhoneNumber = "5551234",
                 HireDate = new DateTime(2025, 1, 15),
@@ -229,6 +230,8 @@ public class ReportExportServiceExtendedTests
         sheet.Cell(2, 2).GetString().Should().Be("Ana");
         sheet.Cell(2, 6).GetString().Should().Be("15/01/2025");
         sheet.Cell(2, 12).GetString().Should().Be("Domingo");
+        sheet.Cell(1, 13).GetString().Should().Be("CURP");
+        sheet.Cell(2, 13).GetString().Should().Be("LOXA950512MDFRNS01");
     }
 
     [Fact]

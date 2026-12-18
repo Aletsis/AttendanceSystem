@@ -614,8 +614,9 @@ public class ReportExportService : IReportExportService
         worksheet.Cell(1, 10).Value = "Puesto";
         worksheet.Cell(1, 11).Value = "Horario";
         worksheet.Cell(1, 12).Value = "Dia Descanso";
+        worksheet.Cell(1, 13).Value = "CURP";
 
-        var header = worksheet.Range("A1:L1");
+        var header = worksheet.Range("A1:M1");
         header.Style.Font.Bold = true;
         header.Style.Fill.BackgroundColor = XLColor.LightGray;
 
@@ -634,6 +635,7 @@ public class ReportExportService : IReportExportService
             worksheet.Cell(row, 10).Value = emp.PositionName;
             worksheet.Cell(row, 11).Value = emp.ScheduleName;
             worksheet.Cell(row, 12).Value = emp.RestDayName;
+            worksheet.Cell(row, 13).Value = emp.Curp ?? string.Empty;
             row++;
         }
 

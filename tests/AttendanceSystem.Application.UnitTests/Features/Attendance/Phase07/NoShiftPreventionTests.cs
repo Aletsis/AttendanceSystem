@@ -72,7 +72,8 @@ public class NoShiftPreventionTests
 
         var result = await handler.Handle(new CreateEmployeeCommand("EMP-NEW", "Ana", "López", null, null, new DateTime(2025, 1, 1), Gender.Female,
             branch.Id.Value.ToString(), department.Id.Value.ToString(), position.Id.Value.ToString(),
-            type, withSchedule ? Morning.Id.Value.ToString() : null, null, false, OvertimeCalculationMethod.NoRounding, OvertimeCapType.None, null, false),
+            type, withSchedule ? Morning.Id.Value.ToString() : null, null, false, OvertimeCalculationMethod.NoRounding, OvertimeCapType.None, null, false,
+            Curp: "LOXA950512MDFRNS01"),
             CancellationToken.None);
 
         if (expectedError == null) result.IsSuccess.Should().BeTrue(result.IsSuccess ? string.Empty : result.Error);
