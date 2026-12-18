@@ -29,6 +29,17 @@ public class EmployeeRepository : IEmployeeRepository
             .FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
     }
 
+    public async Task<Employee?> GetByCurpAsync(string curp, CancellationToken cancellationToken = default)
+    {
+        var normalized = CurpValidator.Normalize(curp);
+        if (normalized is null)
+            return null;
+
+        return await _dbContext.Set<Employee>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Curp == normalized, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Employee>> GetByBranchAsync(BranchId branchId, CancellationToken cancellationToken = default)
     {
         return await _dbContext.Set<Employee>()
@@ -168,7 +179,7 @@ public class EmployeeRepository : IEmployeeRepository
         if (searchTokens.Length > 0 || idTokens.Length > 0 || nameTokens.Length > 0)
         {
             var candidates = await query
-                .Select(e => new { e.Id, e.FirstName, e.LastName })
+                .Select(e => new { e.Id, e.FirstName, e.LastName, e.Curp })
                 .ToListAsync(cancellationToken);
 
             matchedIds = candidates
@@ -178,7 +189,8 @@ public class EmployeeRepository : IEmployeeRepository
                         c.Id.Value,
                         c.FirstName,
                         c.LastName,
-                        $"{c.FirstName} {c.LastName}")) &&
+                        $"{c.FirstName} {c.LastName}",
+                        c.Curp ?? string.Empty)) &&
                     (idTokens.Length == 0 || SearchTextHelper.MatchesAllTokens(idTokens, c.Id.Value)) &&
                     (nameTokens.Length == 0 || SearchTextHelper.MatchesAllTokens(
                         nameTokens,

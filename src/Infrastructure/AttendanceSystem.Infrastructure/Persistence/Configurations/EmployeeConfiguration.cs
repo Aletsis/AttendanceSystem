@@ -29,6 +29,14 @@ public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
             .IsRequired()
             .HasMaxLength(100);
 
+        builder.Property(e => e.Curp)
+            .IsRequired(false)
+            .HasMaxLength(18);
+
+        builder.HasIndex(e => e.Curp)
+            .IsUnique()
+            .HasFilter("\"Curp\" IS NOT NULL");
+
         builder.Property(e => e.Email)
             .IsRequired(false)
             .HasMaxLength(255);

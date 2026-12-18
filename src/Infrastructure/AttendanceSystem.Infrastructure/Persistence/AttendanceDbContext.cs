@@ -372,6 +372,12 @@ public class AttendanceDbContext : IdentityDbContext<ApplicationUser>, IUnitOfWo
                 newVal = current?.ToString();
                 break;
 
+            case nameof(Employee.Curp):
+                displayName = "CURP";
+                oldVal = original?.ToString();
+                newVal = current?.ToString();
+                break;
+
             case nameof(Employee.Email):
                 displayName = "Correo Electrónico";
                 oldVal = original?.ToString();
