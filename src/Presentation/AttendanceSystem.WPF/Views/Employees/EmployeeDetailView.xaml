@@ -476,7 +476,7 @@
                     <iconPacks:PackIconMaterial Kind="CalendarClock" Width="20" Height="20" Foreground="{StaticResource Brush.WarningText}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                         <TextBlock Text="{Binding EffectiveFromTitle}" FontWeight="Bold" Foreground="{StaticResource Brush.WarningText}"/>
-                        <TextBlock Text="Si la fecha es pasada, las jornadas desde esa fecha se recalculan solas." FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap"/>
+                        <TextBlock Text="Si la fecha es igual o anterior a hoy, la asistencia se recalcula de inmediato al guardar (los días en periodos cerrados no se modifican)." FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Width="170" Margin="0,0,12,0">
                         <TextBlock Text="{Binding EffectiveFromLabel}" Style="{StaticResource FormLabelStyle}"/>
