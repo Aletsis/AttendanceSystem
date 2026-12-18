@@ -42,7 +42,7 @@ public sealed class SyncCloudLogsCommandHandler : IRequestHandler<SyncCloudLogsC
             if (!uploadResult.IsSuccess)
             {
                 _logger.LogError("Fallo durante la subida de logs externos pendientes: {Error}", uploadResult.Error);
-                errors.Add($"Subida a la nube: {uploadResult.Error}");
+                errors.Add($"Fallo en subida a la nube: {uploadResult.Error}");
             }
             else
             {
@@ -64,7 +64,7 @@ public sealed class SyncCloudLogsCommandHandler : IRequestHandler<SyncCloudLogsC
                 if (!downloadResult.IsSuccess)
                 {
                     _logger.LogError("Error al sincronizar descargas de la nube: {Error}", downloadResult.Error);
-                    errors.Add($"Descarga desde la nube: {downloadResult.Error}");
+                    errors.Add($"Fallo en descarga desde la nube: {downloadResult.Error}");
                 }
                 else
                 {
