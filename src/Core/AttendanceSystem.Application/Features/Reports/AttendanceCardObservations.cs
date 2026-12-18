@@ -72,15 +72,39 @@ public static class AttendanceCardObservations
             foreach (var exit in day.TemporaryExits)
             {
                 if (Classification(exit.Status) is { } classification)
-                    yield return $"Salida temporal {exit.ExitTime:HH:mm}–{exit.ReturnTime:HH:mm} ({exit.Minutes} min) — {classification}";
+                {
+                    var reason = ReasonSuffix(exit.Status, exit.Note);
+                    yield return $"Salida temporal {exit.ExitTime:HH:mm}–{exit.ReturnTime:HH:mm} ({exit.Minutes} min) — {classification}{reason}";
+                }
             }
         }
-        else if (day.HasTemporaryExits && Classification((TemporaryExitStatus)day.TemporaryExitStatus) is { } classification)
+        else if (day.HasTemporaryExits)
         {
-            // Jornadas anteriores al detalle por salida.
-            yield return $"Salida temporal de {day.TemporaryExitMinutes} min — {classification}";
+            var legacyStatus = (TemporaryExitStatus)day.TemporaryExitStatus;
+            if (Classification(legacyStatus) is { } classification)
+            {
+                // Jornadas anteriores al detalle por salida.
+                var reason = ReasonSuffix(legacyStatus, day.TemporaryExitNote);
+                yield return $"Salida temporal de {day.TemporaryExitMinutes} min — {classification}{reason}";
+            }
         }
     }
+
+    private static string ReasonSuffix(TemporaryExitStatus status, string? note)
+    {
+        if (status is not (TemporaryExitStatus.ApprovedPaid or TemporaryExitStatus.ApprovedUnpaid))
+            return string.Empty;
+
+        var clean = note?.Trim();
+        if (string.IsNullOrWhiteSpace(clean) || IsGenericAuditNote(clean))
+            return string.Empty;
+
+        return $": {clean}";
+    }
+
+    private static bool IsGenericAuditNote(string note) =>
+        note.StartsWith("Clasificado desde ", StringComparison.OrdinalIgnoreCase) ||
+        note.Equals("Preservado", StringComparison.OrdinalIgnoreCase);
 
     private static string? Classification(TemporaryExitStatus status) => status switch
     {
