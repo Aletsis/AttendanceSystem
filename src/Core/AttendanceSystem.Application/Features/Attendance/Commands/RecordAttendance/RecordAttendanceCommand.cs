@@ -61,14 +61,19 @@ public sealed class RecordAttendanceCommandHandler
         try
         {
             // 1. Crear Value Objects y normalizar tiempo a UTC
-            var employeeId = EmployeeId.From(command.EmployeeId);
+            var employeeId = EmployeeId.From(command.EmployeeId.Trim());
             var deviceId = DeviceId.From(command.DeviceId);
             var verifyMethod = VerifyMethod.FromValue(command.VerifyMethodCode);
             var checkType = CheckType.FromValue(command.CheckTypeCode);
 
+            var isCloudSource = string.Equals(command.Source, "CLOUD_SYNC", StringComparison.OrdinalIgnoreCase) ||
+                                command.DeviceId.StartsWith("CLOUD_", StringComparison.OrdinalIgnoreCase);
+
             var tz = !string.IsNullOrWhiteSpace(command.TimeZoneId)
                 ? command.TimeZoneId
-                : await _timeZoneResolver.ResolveForDeviceAsync(deviceId, cancellationToken);
+                : isCloudSource
+                    ? await _timeZoneResolver.ResolveForEmployeeAsync(employeeId, cancellationToken)
+                    : await _timeZoneResolver.ResolveForDeviceAsync(deviceId, cancellationToken);
 
             var utcCheckTime = _timeNormalizer.ToUtc(command.CheckTime, tz);
             var workDate = _timeNormalizer.ToWorkDate(utcCheckTime, tz);

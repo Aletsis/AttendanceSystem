@@ -54,7 +54,6 @@ public sealed class AttendanceRecordedEventHandler
         }
 
         await _consolidationRepo.RequestAsync(notification.EmployeeId, startDate, endDate, cancellationToken);
-        _tracker?.MarkRequested(notification.EmployeeId, startDate, endDate);
 
         _logger.LogDebug(
             "Consolidación solicitada para {EmployeeId} ({Start:yyyy-MM-dd}..{End:yyyy-MM-dd}) por el marcaje {RecordId}.",
@@ -71,7 +70,12 @@ public sealed class AttendanceRecordedEventHandler
 /// </summary>
 public sealed record AttendanceRecordedBatch(IReadOnlyList<AttendanceRecordedEvent> Events) : INotification;
 
-public sealed class AttendanceRecordedBatchHandler : INotificationHandler<AttendanceRecordedBatch>
+/// <summary>Fin del lote del commit actual: limpia el tracker para no cubrir commits posteriores en el mismo ámbito.</summary>
+public sealed record AttendanceRecordedBatchCompleted : INotification;
+
+public sealed class AttendanceRecordedBatchHandler
+    : INotificationHandler<AttendanceRecordedBatch>,
+      INotificationHandler<AttendanceRecordedBatchCompleted>
 {
     private readonly IAttendanceConsolidationRepository _consolidationRepo;
     private readonly IConsolidationRequestTracker _tracker;
@@ -95,6 +99,12 @@ public sealed class AttendanceRecordedBatchHandler : INotificationHandler<Attend
         {
             _tracker.MarkRequested(range.EmployeeId, range.StartDate, range.EndDate);
         }
+    }
+
+    public Task Handle(AttendanceRecordedBatchCompleted notification, CancellationToken cancellationToken)
+    {
+        _tracker.Clear();
+        return Task.CompletedTask;
     }
 }
 
