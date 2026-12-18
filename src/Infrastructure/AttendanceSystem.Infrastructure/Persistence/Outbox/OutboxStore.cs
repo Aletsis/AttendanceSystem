@@ -92,11 +92,13 @@ RETURNING m.""Id""";
         // F07-04 / C01: los marcajes del lote registran su consolidación en una sentencia. Si falla, cada evento la
         // registra por su cuenta (mismo resultado, más consultas); nunca se pierde una solicitud.
         var recorded = claimed.Select(c => c.Event).OfType<AttendanceSystem.Domain.Events.AttendanceRecordedEvent>().ToList();
+        var batchRegistered = false;
         if (recorded.Count > 1)
         {
             try
             {
                 await publisher.Publish(new AttendanceSystem.Application.Features.Attendance.EventHandlers.AttendanceRecordedBatch(recorded), cancellationToken);
+                batchRegistered = true;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -108,21 +110,38 @@ RETURNING m.""Id""";
             }
         }
 
-        foreach (var (message, domainEvent) in claimed)
+        try
         {
-            try
+            foreach (var (message, domainEvent) in claimed)
             {
-                if (domainEvent != null) await publisher.Publish(domainEvent, cancellationToken);
-                else await PublishAsync(message, publisher, cancellationToken);
-                message.MarkAsProcessed();
+                try
+                {
+                    if (domainEvent != null) await publisher.Publish(domainEvent, cancellationToken);
+                    else await PublishAsync(message, publisher, cancellationToken);
+                    message.MarkAsProcessed();
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    message.Release();
+                }
+                catch (Exception ex)
+                {
+                    message.MarkAsFailed($"{ex.GetType().Name}: {ex.Message}");
+                }
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        }
+        finally
+        {
+            if (batchRegistered)
             {
-                message.Release();
-            }
-            catch (Exception ex)
-            {
-                message.MarkAsFailed($"{ex.GetType().Name}: {ex.Message}");
+                try
+                {
+                    await publisher.Publish(new AttendanceSystem.Application.Features.Attendance.EventHandlers.AttendanceRecordedBatchCompleted(), CancellationToken.None);
+                }
+                catch
+                {
+                    // Limpieza en memoria; no debe interrumpir el commit del outbox.
+                }
             }
         }
     }

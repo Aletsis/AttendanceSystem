@@ -395,10 +395,12 @@ public sealed class DownloadFromDeviceCommandHandler
                 }
             }
 
+            int newExternalLogsCount = 0;
             if (externalLogs.Count > 0)
             {
                 // Una redescarga trae otra vez las mismas checadas: solo se guardan las que no estaban.
                 var newExternalLogs = await _externalLogRepository.ExcludeAlreadyStoredAsync(externalLogs, cancellationToken);
+                newExternalLogsCount = newExternalLogs.Count;
                 foreach (var externalLog in newExternalLogs)
                 {
                     await _externalLogRepository.AddAsync(externalLog, cancellationToken);
@@ -480,17 +482,33 @@ public sealed class DownloadFromDeviceCommandHandler
                 await _deviceRepository.UpdateAsync(deviceToUpdate, cancellationToken);
             }
 
+            if (externalLogs.Count > 0)
+            {
+                var extMinUtc = externalLogs.Min(e => e.CheckTime);
+                var extMaxUtc = externalLogs.Max(e => e.CheckTime);
+                minDate = minDate.HasValue ? (extMinUtc < minDate.Value ? extMinUtc : minDate.Value) : extMinUtc;
+                maxDate = maxDate.HasValue ? (extMaxUtc > maxDate.Value ? extMaxUtc : maxDate.Value) : extMaxUtc;
+
+                var extMinCivil = _timeNormalizer.ToCivilTime(extMinUtc, authoritativeTimeZone);
+                var extMaxCivil = _timeNormalizer.ToCivilTime(extMaxUtc, authoritativeTimeZone);
+                minCivilDate = minCivilDate.HasValue ? (extMinCivil < minCivilDate.Value ? extMinCivil : minCivilDate.Value) : extMinCivil;
+                maxCivilDate = maxCivilDate.HasValue ? (extMaxCivil > maxCivilDate.Value ? extMaxCivil : maxCivilDate.Value) : extMaxCivil;
+            }
+
+            var totalDownloadedCount = domainRecords.Count + externalLogs.Count;
+            var totalNewRecordsCount = newRecordsCount + newExternalLogsCount;
+
             // Re-obtener log fresco
             var successLog = await _downloadLogRepository.GetByIdAsync(downloadLogId, cancellationToken);
             if (successLog != null)
             {
                 if (readResult.Status == DeviceReadStatus.Partial)
                 {
-                    successLog.MarkAsFailed($"Lectura parcial ({domainRecords.Count} registros obtenidos antes de error: {readResult.ErrorMessage})");
+                    successLog.MarkAsFailed($"Lectura parcial ({totalDownloadedCount} registros obtenidos antes de error: {readResult.ErrorMessage})");
                 }
                 else
                 {
-                    successLog.MarkAsSuccessful(domainRecords.Count, newRecordsCount);
+                    successLog.MarkAsSuccessful(totalDownloadedCount, totalNewRecordsCount);
                 }
                 await _downloadLogRepository.UpdateAsync(successLog, cancellationToken);
             }
@@ -505,7 +523,7 @@ public sealed class DownloadFromDeviceCommandHandler
             if (shouldClear)
             {
                 // Regla de seguridad: SOLO limpiar si la lectura fue completamente exitosa con datos persistidos
-                if (readResult.Status == DeviceReadStatus.SuccessWithData && domainRecords.Any() && minCivilDate.HasValue && maxCivilDate.HasValue)
+                if (readResult.Status == DeviceReadStatus.SuccessWithData && totalDownloadedCount > 0 && minCivilDate.HasValue && maxCivilDate.HasValue)
                 {
                     try
                     {
@@ -568,7 +586,7 @@ public sealed class DownloadFromDeviceCommandHandler
 
             return Result<DownloadResultDto>.Success(new DownloadResultDto(
                 deviceIdValue,
-                domainRecords.Count,
+                totalDownloadedCount,
                 DateTime.UtcNow,
                 minDate,
                 maxDate,

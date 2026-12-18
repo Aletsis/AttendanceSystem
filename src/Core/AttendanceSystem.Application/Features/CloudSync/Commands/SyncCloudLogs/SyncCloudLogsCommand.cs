@@ -34,16 +34,22 @@ public sealed class SyncCloudLogsCommandHandler : IRequestHandler<SyncCloudLogsC
     {
         try
         {
+            var errors = new List<string>();
+
             // 1. Reintentar subida de logs externos locales pendientes hacia la nube
+            int uploadedCount = 0;
             var uploadResult = await _logTransferService.RetryPendingTransfersAsync(cancellationToken);
             if (!uploadResult.IsSuccess)
             {
                 _logger.LogError("Fallo durante la subida de logs externos pendientes: {Error}", uploadResult.Error);
-                return Result<SyncCloudLogsResultDto>.Failure($"Fallo en subida a la nube: {uploadResult.Error}");
+                errors.Add($"Subida a la nube: {uploadResult.Error}");
             }
-            int uploadedCount = uploadResult.Value;
+            else
+            {
+                uploadedCount = uploadResult.Value;
+            }
 
-            // 2. Obtener los códigos de las sucursales locales (las que no son externas)
+            // 2. Obtener los códigos de las sucursales locales (se intenta descargar aunque la subida haya fallado)
             var allBranches = await _branchRepository.GetAllAsync(cancellationToken);
             var localBranchCodes = allBranches
                 .Where(b => !b.IsExternal)
@@ -58,9 +64,17 @@ public sealed class SyncCloudLogsCommandHandler : IRequestHandler<SyncCloudLogsC
                 if (!downloadResult.IsSuccess)
                 {
                     _logger.LogError("Error al sincronizar descargas de la nube: {Error}", downloadResult.Error);
-                    return Result<SyncCloudLogsResultDto>.Failure($"Fallo en descarga desde la nube: {downloadResult.Error}");
+                    errors.Add($"Descarga desde la nube: {downloadResult.Error}");
                 }
-                downloadedCount = downloadResult.Value;
+                else
+                {
+                    downloadedCount = downloadResult.Value;
+                }
+            }
+
+            if (errors.Count > 0)
+            {
+                return Result<SyncCloudLogsResultDto>.Failure(string.Join(" | ", errors));
             }
 
             return Result<SyncCloudLogsResultDto>.Success(new SyncCloudLogsResultDto(downloadedCount, uploadedCount));

@@ -221,6 +221,7 @@ public class AttendanceJobs
     private readonly IBackgroundJobClient? _backgroundJobs;
     private readonly IAuthoritativeTimeZoneResolver _timeZoneResolver;
     private readonly ITimeNormalizer _timeNormalizer;
+    private readonly AttendanceSystem.Domain.Repositories.ISystemConfigurationRepository? _configRepository;
 
     public AttendanceJobs(
         IMediator mediator,
@@ -229,7 +230,8 @@ public class AttendanceJobs
         OperationalAlerts? alerts = null,
         IBackgroundJobClient? backgroundJobs = null,
         IAuthoritativeTimeZoneResolver? timeZoneResolver = null,
-        ITimeNormalizer? timeNormalizer = null)
+        ITimeNormalizer? timeNormalizer = null,
+        AttendanceSystem.Domain.Repositories.ISystemConfigurationRepository? configRepository = null)
     {
         _mediator = mediator;
         _exclusion = exclusion;
@@ -238,6 +240,7 @@ public class AttendanceJobs
         _backgroundJobs = backgroundJobs;
         _timeZoneResolver = timeZoneResolver ?? DefaultAuthoritativeTimeZoneResolver.Instance;
         _timeNormalizer = timeNormalizer ?? DefaultTimeNormalizer.Instance;
+        _configRepository = configRepository;
     }
 
     /// <summary>Cuándo se disparó la tarea (igual en todos sus reintentos) y cuántos reintentos lleva.</summary>
@@ -333,7 +336,7 @@ public class AttendanceJobs
     internal Task DownloadFromAllDevicesAsync(JobRun run, CancellationToken cancellationToken) =>
         RunDailyAsync(AttendanceJobIds.AutoDownload, "Descarga automática de relojes", run, 0, cancellationToken, async today =>
         {
-            var failed = await DownloadAsync(null, cancellationToken);
+            var failed = await DownloadAsync(null, cancellationToken, today);
             if (failed.Count == 0)
             {
                 await TryResolveAsync(FailedDevicesAlertPrefix, cancellationToken);
@@ -354,7 +357,7 @@ public class AttendanceJobs
         IReadOnlyList<(string DeviceId, string? Error)> failed;
         try
         {
-            failed = await DownloadAsync(deviceIds, cancellationToken);
+            failed = await DownloadAsync(deviceIds, cancellationToken, businessDate);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -379,9 +382,21 @@ public class AttendanceJobs
     }
 
     /// <summary>Descarga (todos o los indicados) y devuelve los relojes que fallaron; un fallo general es una excepción.</summary>
-    private async Task<IReadOnlyList<(string DeviceId, string? Error)>> DownloadAsync(IReadOnlyCollection<string>? deviceIds, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<(string DeviceId, string? Error)>> DownloadAsync(IReadOnlyCollection<string>? deviceIds, CancellationToken cancellationToken, DateTime? businessDate = null)
     {
-        var result = await _mediator.Send(new DownloadFromAllDevicesCommand(null, null, DeviceIds: deviceIds), cancellationToken);
+        DateTime? fromDate = null;
+        DateTime? toDate = null;
+        if (businessDate.HasValue && _configRepository != null)
+        {
+            var config = await _configRepository.GetConfigurationAsync(cancellationToken);
+            if (config?.AutoDownloadOnlyToday == true)
+            {
+                fromDate = businessDate.Value.Date;
+                toDate = businessDate.Value.Date;
+            }
+        }
+
+        var result = await _mediator.Send(new DownloadFromAllDevicesCommand(fromDate, toDate, DeviceIds: deviceIds), cancellationToken);
         if (!result.IsSuccess)
         {
             throw new AttendanceSystem.Infrastructure.Exceptions.JobExecutionFailedException("Download Logs from All Devices", result.Error);

@@ -12,6 +12,8 @@ public interface IConsolidationRequestTracker
     void MarkRequested(EmployeeId employeeId, DateTime startDate, DateTime endDate);
 
     bool IsCovered(EmployeeId employeeId, DateTime startDate, DateTime endDate);
+
+    void Clear();
 }
 
 public sealed class ConsolidationRequestTracker : IConsolidationRequestTracker
@@ -27,4 +29,6 @@ public sealed class ConsolidationRequestTracker : IConsolidationRequestTracker
     public bool IsCovered(EmployeeId employeeId, DateTime startDate, DateTime endDate) =>
         _requested.TryGetValue(employeeId, out var ranges) &&
         ranges.Any(r => r.Start <= startDate.Date && r.End >= endDate.Date);
+
+    public void Clear() => _requested.Clear();
 }
