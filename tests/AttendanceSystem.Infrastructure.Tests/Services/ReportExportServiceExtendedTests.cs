@@ -143,10 +143,11 @@ public class ReportExportServiceExtendedTests
         sheet.Name.Should().Be("Resumido");
         sheet.Cell(5, 3).GetString().Should().Be("--:--");
         sheet.Cell(5, 4).GetString().Should().Be("--:--");
-        sheet.Cell(5, 5).GetString().Should().Be("08:00");
-        sheet.Cell(5, 6).GetString().Should().Be("02:00");
-        sheet.Cell(5, 7).GetString().Should().Be("1");
-        sheet.Cell(5, 9).GetString().Should().Be("1");
+        sheet.Cell(5, 5).GetString().Should().Be("1");
+        sheet.Cell(5, 6).GetString().Should().Be("08:00");
+        sheet.Cell(5, 7).GetString().Should().Be("02:00");
+        sheet.Cell(5, 8).GetString().Should().Be("1");
+        sheet.Cell(5, 10).GetString().Should().Be("1");
     }
 
     [Fact]
