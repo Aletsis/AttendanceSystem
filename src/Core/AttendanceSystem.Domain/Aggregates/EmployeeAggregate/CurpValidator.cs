@@ -65,11 +65,8 @@ public static partial class CurpValidator
         var day = int.Parse(normalizedCurp.AsSpan(8, 2));
 
         // Posición 17 (índice 16): dígito '0'-'9' corresponde a 1900-1999; letra 'A'-'Z' a 2000-2099.
+        // El regex ya garantiza mes 01-12 y día >= 01.
         var year = char.IsAsciiDigit(normalizedCurp[16]) ? 1900 + yy : 2000 + yy;
-
-        if (month < 1 || month > 12)
-            return false;
-
-        return day >= 1 && day <= DateTime.DaysInMonth(year, month);
+        return day <= DateTime.DaysInMonth(year, month);
     }
 }

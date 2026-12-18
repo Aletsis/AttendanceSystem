@@ -119,7 +119,7 @@ public class EmployeeDetailViewModelTests
         sut.Id = "E100";
         sut.FirstName = "Mario";
         sut.LastName = "Bros";
-        sut.Curp = "brom900115hdfrns01";
+        sut.Curp = "borm900115hdfrns01";
         sut.SelectedBranchId = _branchId.ToString();
         sut.SelectedDepartmentId = _deptId.ToString();
         sut.SelectedPositionId = _posId.ToString();
@@ -130,7 +130,7 @@ public class EmployeeDetailViewModelTests
         await Task.Delay(50);
 
         _mediatorMock.Verify(
-            m => m.Send(It.Is<CreateEmployeeCommand>(c => c.Id == "E100" && c.FirstName == "Mario" && c.Curp == "BROM900115HDFRNS01"), It.IsAny<CancellationToken>()),
+            m => m.Send(It.Is<CreateEmployeeCommand>(c => c.Id == "E100" && c.FirstName == "Mario" && c.Curp == "BORM900115HDFRNS01"), It.IsAny<CancellationToken>()),
             Times.Once);
         _navMock.Verify(n => n.GoBack(), Times.Once);
     }
