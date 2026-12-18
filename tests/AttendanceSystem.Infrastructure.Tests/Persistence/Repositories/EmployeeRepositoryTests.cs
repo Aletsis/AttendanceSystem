@@ -221,4 +221,53 @@ public class EmployeeRepositoryTests
         totalName.Should().Be(1);
         byNameFilter.Should().ContainSingle(e => e.Id.Value == "EMP-201");
     }
+
+    [Fact]
+    public async Task GetByCurpAsync_SearchByCurp_AndAuditLog_ShouldWorkEndToEnd()
+    {
+        using var context = CreateInMemoryDbContext();
+        var repository = new EmployeeRepository(context);
+
+        var branchId = BranchId.CreateNew();
+        var deptId = DepartmentId.CreateNew();
+        var posId = PositionId.CreateNew();
+
+        // Empleado histórico sin CURP
+        var legacy = Employee.Create(
+            EmployeeId.From("EMP-301"), "Carlos", "Ruiz", null, null,
+            new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            Gender.Male, branchId, deptId, posId, ShiftType.Matutino);
+
+        // Empleado nuevo con CURP
+        var withCurp = Employee.Create(
+            EmployeeId.From("EMP-302"), "Sofia", "Mendez", null, null,
+            new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            Gender.Female, branchId, deptId, posId, ShiftType.Matutino,
+            curp: "mems950512mdfrns01");
+
+        repository.Add(legacy);
+        repository.Add(withCurp);
+        await context.SaveChangesAsync();
+
+        var found = await repository.GetByCurpAsync("  mems950512mdfrns01 ");
+        found.Should().NotBeNull();
+        found!.Id.Value.Should().Be("EMP-302");
+
+        var (searchItems, searchTotal) = await repository.GetPaginatedAsync(0, 10, "MEMS950512", null, 0);
+        searchTotal.Should().Be(1);
+        searchItems.Should().ContainSingle(e => e.Id.Value == "EMP-302");
+
+        // Registrar CURP a empleado histórico genera auditoría
+        legacy.Update(
+            legacy.FirstName, legacy.LastName, legacy.Email, legacy.PhoneNumber,
+            legacy.HireDate, legacy.Gender, legacy.Status, branchId, deptId, posId,
+            ShiftType.Matutino, curp: "RUCJ880320HDFRNS01");
+        repository.Update(legacy);
+        await context.SaveChangesAsync();
+
+        var logs = await context.EmployeeAuditLogs
+            .Where(l => l.EmployeeId == legacy.Id && l.Action == "Modificación de Perfil")
+            .ToListAsync();
+        logs.Should().ContainSingle(l => l.Details != null && l.Details.Contains("CURP") && l.Details.Contains("RUCJ880320HDFRNS01"));
+    }
 }

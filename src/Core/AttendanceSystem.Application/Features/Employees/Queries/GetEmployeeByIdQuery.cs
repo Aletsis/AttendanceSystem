@@ -64,6 +64,7 @@ public sealed class GetEmployeeByIdQueryHandler : IRequestHandler<GetEmployeeByI
                 FirstName = employee.FirstName,
                 LastName = employee.LastName,
                 FullName = employee.GetFullName(),
+                Curp = employee.Curp,
                 Email = employee.Email ?? string.Empty,
                 PhoneNumber = employee.PhoneNumber,
                 HireDate = employee.HireDate,

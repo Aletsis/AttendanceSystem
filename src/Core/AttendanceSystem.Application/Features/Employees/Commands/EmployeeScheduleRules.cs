@@ -52,6 +52,14 @@ public static class EmployeeFieldPermissions
         var leaveChange = (Employee.IsLeaveStatus(request.Status) && (request.Status != employee.Status || request.EffectiveTo.HasValue)) ||
                           (Employee.IsLeaveStatus(employee.Status) && request.Status != employee.Status);
         if (leaveChange && permissions.Deny(Permissions.EmployeesLeave) is { } leave) return leave;
+
+        // Liberar/limpiar una CURP ya registrada (ej. por asignación errónea) requiere permiso de Administrador.
+        if (employee.Curp is not null && string.IsNullOrWhiteSpace(request.Curp) &&
+            permissions.Deny(Permissions.EmployeesDelete) is not null)
+        {
+            return "No se puede eliminar la CURP de un empleado que ya la tiene registrada. Si se asignó por error, un administrador puede liberarla.";
+        }
+
         return null;
     }
 

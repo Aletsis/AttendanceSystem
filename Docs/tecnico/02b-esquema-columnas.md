@@ -669,6 +669,7 @@ Entidad: `AttendanceSystem.Domain.Aggregates.EmployeeAggregate.Employee` · [sna
 | `CardNumber` | `character varying(50)` | sí |  |  |
 | `CreatedAt` | `timestamp with time zone` | no | `CURRENT_TIMESTAMP` (SQL) |  |
 | `CreatedBy` | `character varying(256)` | sí |  |  |
+| `Curp` | `character varying(18)` | sí |  |  |
 | `DepartmentId` | `uuid` | no |  |  |
 | `DevicePassword` | `character varying(20)` | sí |  |  |
 | `DevicePrivilege` | `integer` | no | `0` |  |
@@ -697,6 +698,7 @@ Entidad: `AttendanceSystem.Domain.Aggregates.EmployeeAggregate.Employee` · [sna
 Índices:
 
 - (`BranchId`)
+- (`Curp`) — **único**, filtro `"Curp" IS NOT NULL`
 - (`DepartmentId`)
 - (`Email`) — **único**, filtro `"Email" IS NOT NULL`
 - (`PositionId`)

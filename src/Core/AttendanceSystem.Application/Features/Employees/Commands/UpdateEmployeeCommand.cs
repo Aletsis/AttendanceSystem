@@ -45,7 +45,8 @@ public sealed record UpdateEmployeeCommand(
     DevicePrivilege DevicePrivilege = DevicePrivilege.User,
     List<int>? RestDays = null,
     DateTime? EffectiveFrom = null,
-    DateTime? EffectiveTo = null) : IRequest<Result<EmployeeDto>>;
+    DateTime? EffectiveTo = null,
+    string? Curp = null) : IRequest<Result<EmployeeDto>>;
 
 public sealed class UpdateEmployeeCommandHandler : IRequestHandler<UpdateEmployeeCommand, Result<EmployeeDto>>
 {
@@ -115,6 +116,23 @@ public sealed class UpdateEmployeeCommandHandler : IRequestHandler<UpdateEmploye
             {
                 return Result<EmployeeDto>.Failure(denied);
             }
+
+            var normalizedCurp = CurpValidator.Normalize(request.Curp);
+            if (normalizedCurp is not null)
+            {
+                if (CurpValidator.Validate(normalizedCurp, required: true) is { } curpError)
+                {
+                    return Result<EmployeeDto>.Failure(curpError);
+                }
+
+                if (await _employeeRepository.GetByCurpAsync(normalizedCurp, cancellationToken) is { } existingByCurp &&
+                    existingByCurp.Id != employee.Id)
+                {
+                    return Result<EmployeeDto>.Failure($"La CURP '{normalizedCurp}' ya está registrada para el empleado {existingByCurp.Id.Value} - {existingByCurp.GetFullName()}.");
+                }
+            }
+
+            var allowClearCurp = _permissions is not null && _permissions.Has(Permissions.EmployeesDelete);
 
             // Validar que existan las entidades relacionadas
             var branchId = BranchId.From(request.BranchId);
@@ -202,7 +220,9 @@ public sealed class UpdateEmployeeCommandHandler : IRequestHandler<UpdateEmploye
                     request.DevicePrivilege,
                     restDays,
                     request.EffectiveFrom,
-                    request.EffectiveTo);
+                    request.EffectiveTo,
+                    normalizedCurp,
+                    allowClearCurp);
 
                 _employeeRepository.Update(employee);
 
@@ -276,6 +296,7 @@ public sealed class UpdateEmployeeCommandHandler : IRequestHandler<UpdateEmploye
                 FirstName = employee.FirstName,
                 LastName = employee.LastName,
                 FullName = employee.GetFullName(),
+                Curp = employee.Curp,
                 Email = employee.Email ?? string.Empty,
                 PhoneNumber = employee.PhoneNumber,
                 HireDate = employee.HireDate,

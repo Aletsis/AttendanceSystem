@@ -52,6 +52,10 @@
                             <MudText>@_employee.FullName</MudText>
                         </MudItem>
                         <MudItem xs="6">
+                            <MudText Typo="Typo.subtitle2">CURP</MudText>
+                            <MudText>@(_employee.Curp ?? "No registrada")</MudText>
+                        </MudItem>
+                        <MudItem xs="6">
                             <MudText Typo="Typo.subtitle2">Departamento / Puesto</MudText>
                             <MudText>@_employee.DepartmentName / @_employee.PositionName</MudText>
                         </MudItem>

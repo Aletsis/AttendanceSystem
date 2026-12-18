@@ -1218,6 +1218,10 @@ namespace AttendanceSystem.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<string>("Curp")
+                        .HasMaxLength(18)
+                        .HasColumnType("character varying(18)");
+
                     b.Property<Guid>("DepartmentId")
                         .HasColumnType("uuid");
 
@@ -1312,6 +1316,10 @@ namespace AttendanceSystem.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BranchId");
+
+                    b.HasIndex("Curp")
+                        .IsUnique()
+                        .HasFilter("\"Curp\" IS NOT NULL");
 
                     b.HasIndex("DepartmentId");
 

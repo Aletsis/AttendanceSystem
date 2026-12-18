@@ -42,7 +42,7 @@ else
                 <MudItem xs="12" sm="6" md="3">
                     <MudTextField T="string" Value="_searchString" ValueChanged="OnSearch" Label="Buscar" 
                                   Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Search" AdornmentColor="Color.Primary"
-                                  Clearable="true" Immediate="true" DebounceInterval="350" Placeholder="Código/ID o nombre..." />
+                                  Clearable="true" Immediate="true" DebounceInterval="350" Placeholder="Código/ID, nombre o CURP..." />
                 </MudItem>
                 <MudItem xs="12" sm="6" md="3">
                     <MudSelect T="string" Label="Sucursal" MultiSelection="true" @bind-SelectedValues="_selectedBranches" 
@@ -99,6 +99,11 @@ else
                     </TemplateColumn>
                     <PropertyColumn Property="x => x.Id" Title="ID" />
                     <PropertyColumn Property="x => x.FullName" Title="Nombre Completo" />
+                    <TemplateColumn Title="CURP" Sortable="false">
+                        <CellTemplate>
+                            <MudText Typo="Typo.body2">@(string.IsNullOrEmpty(context.Item.Curp) ? "—" : context.Item.Curp)</MudText>
+                        </CellTemplate>
+                    </TemplateColumn>
                     <PropertyColumn Property="x => x.BranchName" Title="Sucursal" />
                     <PropertyColumn Property="x => x.DepartmentName" Title="Departamento" />
                     <TemplateColumn Title="Horario" Sortable="true" SortBy="@(x => x.ShiftType == ShiftType.Rotativo ? "Rotativo" : (x.ScheduleName ?? ""))">
@@ -581,6 +586,7 @@ else
             { "EmployeeId", employee.Id },
             { "FirstName", employee.FirstName },
             { "LastName", employee.LastName },
+            { "Curp", employee.Curp },
             { "Email", employee.Email },
             { "PhoneNumber", employee.PhoneNumber },
             { "HireDate", employee.HireDate },

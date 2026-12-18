@@ -6,6 +6,7 @@ public sealed class Employee : AggregateRoot<EmployeeId>
 {
     public string FirstName { get; private set; } = string.Empty;
     public string LastName { get; private set; } = string.Empty;
+    public string? Curp { get; private set; }
     public string? Email { get; private set; }
     public string? PhoneNumber { get; private set; }
     public DateTime HireDate { get; private set; }
@@ -87,11 +88,13 @@ public sealed class Employee : AggregateRoot<EmployeeId>
         DevicePrivilege devicePrivilege = DevicePrivilege.User,
         IEnumerable<WeekDay>? restDays = null,
         string? createdBy = null,
-        DateTime? createdAt = null)
+        DateTime? createdAt = null,
+        string? curp = null)
     {
         ValidateName(firstName, nameof(firstName));
         ValidateName(lastName, nameof(lastName));
         ValidateEmail(email);
+        var normalizedCurp = curp is not null ? CurpValidator.NormalizeAndValidate(curp, required: true) : null;
 
         var configuredRestDays = restDays?.Distinct().ToList() ?? new List<WeekDay>();
         if (!configuredRestDays.Any() && restDay.HasValue)
@@ -105,6 +108,7 @@ public sealed class Employee : AggregateRoot<EmployeeId>
             Id = id,
             FirstName = firstName,
             LastName = lastName,
+            Curp = normalizedCurp,
             Email = string.IsNullOrWhiteSpace(email) ? null : email,
             PhoneNumber = phoneNumber,
             HireDate = hireDate,
@@ -192,11 +196,24 @@ public sealed class Employee : AggregateRoot<EmployeeId>
         DevicePrivilege devicePrivilege = DevicePrivilege.User,
         IEnumerable<WeekDay>? restDays = null,
         DateTime? effectiveFrom = null,
-        DateTime? effectiveTo = null)
+        DateTime? effectiveTo = null,
+        string? curp = null,
+        bool allowClearCurp = false)
     {
         ValidateName(firstName, nameof(firstName));
         ValidateName(lastName, nameof(lastName));
         ValidateEmail(email);
+
+        var normalizedCurp = CurpValidator.Normalize(curp);
+        if (normalizedCurp is null)
+        {
+            if (Curp is not null && !allowClearCurp)
+                throw new DomainException("No se puede eliminar la CURP de un empleado que ya la tiene registrada. Si se asignó por error, un administrador puede liberarla.");
+        }
+        else
+        {
+            normalizedCurp = CurpValidator.NormalizeAndValidate(normalizedCurp, required: true);
+        }
 
         if (effectiveFrom.HasValue && effectiveFrom.Value.Date < hireDate.Date)
             throw new DomainException("La fecha de vigencia no puede ser anterior a la fecha de contratación");
@@ -267,6 +284,7 @@ public sealed class Employee : AggregateRoot<EmployeeId>
 
         FirstName = firstName;
         LastName = lastName;
+        Curp = normalizedCurp;
         Email = string.IsNullOrWhiteSpace(email) ? null : email;
         PhoneNumber = phoneNumber;
         HireDate = hireDate;

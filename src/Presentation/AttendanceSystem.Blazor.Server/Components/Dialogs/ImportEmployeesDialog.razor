@@ -21,7 +21,7 @@
         <MudText Typo="Typo.body1" Class="mb-4">
             Suba un archivo Excel (.xlsx) con los datos de los empleados.
             <br />
-            <b>Columnas requeridas:</b> ID, Nombre, Apellido, Email, Sucursal(Nombre), Departamento(Nombre), Puesto(Nombre), Fecha Contratación, Genero (M/F), Horario (Nombre).
+            <b>Columnas requeridas:</b> ID, Nombre, Apellido, Email, Sucursal(Nombre), Departamento(Nombre), Puesto(Nombre), Fecha Contratación, Genero (M/F), Horario (Nombre), CURP.
         </MudText>
 
         <div class="d-flex align-center gap-4 mb-4">
@@ -200,7 +200,8 @@
                      dto.EmployeeId, dto.FirstName, dto.LastName, dto.Email, telefono, dto.HireDate, gender,
                      branchId.ToString(), deptId.ToString(), posId.ToString(),
                      shiftType, scheduleId, restDay, false, AttendanceSystem.Domain.Enumerations.OvertimeCalculationMethod.NoRounding,
-                     AttendanceSystem.Domain.Enumerations.OvertimeCapType.None, null, false
+                     AttendanceSystem.Domain.Enumerations.OvertimeCapType.None, null, false,
+                     Curp: dto.Curp
                  ));
              }
              catch (Exception ex)

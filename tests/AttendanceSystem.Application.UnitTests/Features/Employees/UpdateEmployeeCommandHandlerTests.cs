@@ -1,5 +1,6 @@
 using AttendanceSystem.Domain.Aggregates.ShiftRosterAggregate;
 using AttendanceSystem.Application.Abstractions;
+using AttendanceSystem.Application.Authorization;
 using AttendanceSystem.Application.Features.Employees.Commands;
 using AttendanceSystem.Domain.Aggregates.BranchAggregate;
 using AttendanceSystem.Domain.Aggregates.DepartmentAggregate;
@@ -453,6 +454,68 @@ public class UpdateEmployeeCommandHandlerTests
                 c.StartDate.Date == effectiveFrom.Date &&
                 c.EndDate.Date == DateTime.Today),
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_WhenCurpBelongsToAnotherEmployee_ShouldReturnFailureWithOwnerInfo()
+    {
+        SetupLookups();
+        var otherEmployee = Employee.Create(
+            EmployeeId.From("EMP-999"), "Maria", "Gomez", null, null, new DateTime(2024, 1, 1),
+            Gender.Female, _sampleBranch.Id, _sampleDepartment.Id, _samplePosition.Id, ShiftType.Matutino,
+            curp: "GOMA900115MDFRNS01");
+
+        _employeeRepoMock
+            .Setup(r => r.GetByCurpAsync("GOMA900115MDFRNS01", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(otherEmployee);
+
+        var command = ValidCommand(scheduleId: _sampleShift.Id.Value.ToString()) with { Curp = "goma900115mdfrns01" };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("EMP-999").And.Contain("Maria Gomez");
+    }
+
+    [Fact]
+    public async Task Handle_ClearingExistingCurp_IsDeniedForNonAdminAndAllowedForAdmin()
+    {
+        SetupLookups();
+        _sampleEmployee.Update(
+            _sampleEmployee.FirstName, _sampleEmployee.LastName, _sampleEmployee.Email, _sampleEmployee.PhoneNumber,
+            _sampleEmployee.HireDate, _sampleEmployee.Gender, _sampleEmployee.Status,
+            _sampleBranch.Id, _sampleDepartment.Id, _samplePosition.Id, ShiftType.Matutino,
+            curp: "PELJ900115HDFRNS01");
+
+        var nonAdminPermissions = new Mock<IPermissionService>();
+        nonAdminPermissions.Setup(p => p.Has(It.IsAny<string>())).Returns((string perm) => perm != AttendanceSystem.Application.Authorization.Permissions.EmployeesDelete);
+
+        var nonAdminHandler = new UpdateEmployeeCommandHandler(
+            _employeeRepoMock.Object, _branchRepoMock.Object, _departmentRepoMock.Object, _positionRepoMock.Object,
+            _shiftRepoMock.Object, _unitOfWorkMock.Object, Mock.Of<IAttendanceCalculationLockService>(),
+            _consolidationMock.Object, _wakeupMock.Object, _rosterRepoMock.Object, _loggerMock.Object,
+            permissions: nonAdminPermissions.Object);
+
+        var clearCommand = ValidCommand(scheduleId: _sampleShift.Id.Value.ToString()) with { Curp = null };
+
+        var denied = await nonAdminHandler.Handle(clearCommand, CancellationToken.None);
+        denied.IsFailure.Should().BeTrue();
+        denied.Error.Should().Contain("No se puede eliminar la CURP");
+        _sampleEmployee.Curp.Should().Be("PELJ900115HDFRNS01");
+
+        var adminPermissions = new Mock<IPermissionService>();
+        adminPermissions.Setup(p => p.Has(It.IsAny<string>())).Returns(true);
+
+        var adminHandler = new UpdateEmployeeCommandHandler(
+            _employeeRepoMock.Object, _branchRepoMock.Object, _departmentRepoMock.Object, _positionRepoMock.Object,
+            _shiftRepoMock.Object, _unitOfWorkMock.Object, Mock.Of<IAttendanceCalculationLockService>(),
+            _consolidationMock.Object, _wakeupMock.Object, _rosterRepoMock.Object, _loggerMock.Object,
+            permissions: adminPermissions.Object);
+
+        var allowed = await adminHandler.Handle(clearCommand, CancellationToken.None);
+        allowed.IsSuccess.Should().BeTrue();
+        _sampleEmployee.Curp.Should().BeNull();
+        allowed.Value!.Curp.Should().BeNull();
     }
 }
 

@@ -214,11 +214,14 @@ public class DialogsCoverageTests : BlazorTestBase
         var cutCreate = Render<EmployeeDialog>(p => p.AddCascadingValue(mudDialogMock.Object));
         await cutCreate.InvokeAsync(() => InvokePrivateAsync(cutCreate.Instance, "Submit")); // missing required fields
 
-        // Fill base fields but missing dept/pos/gender
+        // Fill base fields but missing CURP / dept / pos / gender
         cutCreate.Instance.Id = "500";
         cutCreate.Instance.FirstName = "Carlos";
         cutCreate.Instance.LastName = "Diaz";
         cutCreate.Instance.BranchId = intBranchId;
+        await cutCreate.InvokeAsync(() => InvokePrivateAsync(cutCreate.Instance, "Submit")); // missing CURP
+
+        cutCreate.Instance.Curp = "DICC900115HDFRNS01";
         await cutCreate.InvokeAsync(() => InvokePrivateAsync(cutCreate.Instance, "Submit")); // missing dept/pos/gender
 
         cutCreate.Instance.DepartmentId = deptId;

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using AttendanceSystem.Application.Abstractions;
 using AttendanceSystem.Application.DTOs.Import;
+using AttendanceSystem.Domain.Aggregates.EmployeeAggregate;
 using ClosedXML.Excel;
 
 namespace AttendanceSystem.Infrastructure.Services;
@@ -344,10 +345,20 @@ public class ImportService : IImportService
                             continue;
                         }
 
+                        var rawCurp = row.Cell(11).GetValue<string>();
+                        if (CurpValidator.Validate(rawCurp, required: true) is { } curpError)
+                        {
+                            result.Errors.Add($"Fila {row.RowNumber()} (ID {id}): {curpError}");
+                            continue;
+                        }
+
+                        var normalizedCurp = CurpValidator.Normalize(rawCurp)!;
+
                         result.ValidEntries.Add(new ImportEmployeeDto(
                             id, firstName, lastName, email,
                             branchName, deptName, posName,
-                            gender, hireDate, scheduleName.Trim()
+                            gender, hireDate, scheduleName.Trim(),
+                            normalizedCurp
                         ));
                     }
                     catch (Exception ex)
@@ -440,6 +451,7 @@ public class ImportService : IImportService
         ws.Cell(1, 8).Value = "Fecha Contratación";
         ws.Cell(1, 9).Value = "Género";
         ws.Cell(1, 10).Value = "Horario";
+        ws.Cell(1, 11).Value = "CURP";
 
         ws.Columns().AdjustToContents();
         using var ms = new MemoryStream();
