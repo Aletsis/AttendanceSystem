@@ -14,6 +14,7 @@ using AttendanceSystem.Application.Features.Roster.Queries.GetRosterEmployees;
 using AttendanceSystem.Domain.Enumerations;
 using AttendanceSystem.Application.DTOs;
 using EmployeeAggregate = AttendanceSystem.Domain.Aggregates.EmployeeAggregate.Employee;
+using CurpValidator = AttendanceSystem.Domain.Aggregates.EmployeeAggregate.CurpValidator;
 using Permissions = AttendanceSystem.Application.Authorization.Permissions;
 
 namespace AttendanceSystem.WPF.ViewModels.Employees
@@ -35,6 +36,8 @@ namespace AttendanceSystem.WPF.ViewModels.Employees
         private string _id = string.Empty;
         private string _firstName = string.Empty;
         private string _lastName = string.Empty;
+        private string _curp = string.Empty;
+        private string? _originalCurp;
         private string _email = string.Empty;
         private string _phoneNumber = string.Empty;
         private DateTime _hireDate = DateTime.Today;
@@ -125,6 +128,8 @@ namespace AttendanceSystem.WPF.ViewModels.Employees
                 // El estatus sólo se cambia al editar: sin avisar, el combo quedaba deshabilitado al abrir un empleado.
                 RaisePropertyChanged(nameof(CanChangeStatus));
                 RaisePropertyChanged(nameof(CanEditSchedule));
+                RaisePropertyChanged(nameof(CurpLabel));
+                RaisePropertyChanged(nameof(CurpHelperText));
                 RaiseDatedChange();
                 RaiseRotation();
             }
@@ -151,6 +156,16 @@ namespace AttendanceSystem.WPF.ViewModels.Employees
         public bool CanEditOvertime => _authService?.HasPermission(Permissions.EmployeesEditOvertime) ?? true;
         public bool OvertimeOptionsEnabled => OvertimeAuthorized && CanEditOvertime;
         public bool CanManageRoster => _authService?.HasPermission(Permissions.RosterManage) ?? true;
+        public bool CanClearCurp => _authService?.HasPermission(Permissions.EmployeesDelete) ?? false;
+        public bool IsCurpRequired => !IsEditMode || (!string.IsNullOrEmpty(_originalCurp) && !CanClearCurp);
+        public string CurpLabel => IsCurpRequired ? "CURP *" : "CURP";
+        public string CurpHelperText => !IsEditMode
+            ? "18 caracteres (obligatoria para nuevos empleados)."
+            : string.IsNullOrEmpty(_originalCurp)
+                ? "Pendiente de capturar (opcional en empleados existentes)."
+                : CanClearCurp
+                    ? "18 caracteres (editable; como administrador puede dejarla vacía si se asignó por error)."
+                    : "18 caracteres (editable para corregir errores de captura).";
 
         public string Id
         {
@@ -180,6 +195,11 @@ namespace AttendanceSystem.WPF.ViewModels.Employees
                 RaisePropertyChanged(nameof(Initials));
                 RaisePropertyChanged(nameof(Subtitle));
             }
+        }
+        public string Curp
+        {
+            get => _curp;
+            set => SetProperty(ref _curp, value?.ToUpperInvariant() ?? string.Empty);
         }
         public string Email { get => _email; set => SetProperty(ref _email, value); }
         public string PhoneNumber { get => _phoneNumber; set => SetProperty(ref _phoneNumber, value); }
@@ -496,6 +516,11 @@ namespace AttendanceSystem.WPF.ViewModels.Employees
                     Id = emp.Id;
                     FirstName = emp.FirstName;
                     LastName = emp.LastName;
+                    _originalCurp = CurpValidator.Normalize(emp.Curp);
+                    Curp = _originalCurp ?? string.Empty;
+                    RaisePropertyChanged(nameof(IsCurpRequired));
+                    RaisePropertyChanged(nameof(CurpLabel));
+                    RaisePropertyChanged(nameof(CurpHelperText));
                     Email = emp.Email;
                     PhoneNumber = emp.PhoneNumber ?? string.Empty;
                     HireDate = emp.HireDate;
@@ -634,7 +659,8 @@ namespace AttendanceSystem.WPF.ViewModels.Employees
                         restDays,
                         // Caso 16: la vigencia del cambio (inicio del período, regreso, baja, reingreso o cambio de horario).
                         HasDatedChange ? EffectiveFrom : null,
-                        StartsLeave ? LeaveTo : null));
+                        StartsLeave ? LeaveTo : null,
+                        CurpValidator.Normalize(Curp)));
                     success = result.IsSuccess;
                     error2 = result.Error;
                 }
@@ -647,7 +673,8 @@ namespace AttendanceSystem.WPF.ViewModels.Employees
                         OvertimeAuthorized, SelectedOvertimeCalculationMethod, SelectedOvertimeCapType, OvertimeCapMinutes, CalculateOvertimeBeforeEntry,
                         CardNumber, DevicePassword, Photo,
                         DevicePrivilege.User,
-                        restDays));
+                        restDays,
+                        CurpValidator.Normalize(Curp)));
                     success = result.IsSuccess;
                     error2 = result.Error;
                 }
@@ -688,6 +715,7 @@ namespace AttendanceSystem.WPF.ViewModels.Employees
             if (string.IsNullOrWhiteSpace(Id)) { error = "El número de empleado es obligatorio."; return false; }
             if (string.IsNullOrWhiteSpace(FirstName)) { error = "El nombre es obligatorio."; return false; }
             if (string.IsNullOrWhiteSpace(LastName)) { error = "El apellido es obligatorio."; return false; }
+            if (CurpValidator.Validate(Curp, required: IsCurpRequired) is { } curpError) { error = curpError; return false; }
             if (HasDatedChange && !EffectiveFrom.HasValue) { error = "Indique la fecha de vigencia del cambio."; return false; }
             if (StartsLeave && LeaveTo.HasValue && LeaveTo.Value.Date < EffectiveFrom!.Value.Date)
             {

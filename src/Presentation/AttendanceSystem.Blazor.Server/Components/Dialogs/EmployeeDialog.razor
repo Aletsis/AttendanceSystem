@@ -9,6 +9,7 @@
 @using AttendanceSystem.Application.Features.Roster.Queries.GetRosterEmployees
 @using AttendanceSystem.Application.Features.Roster.Commands.GenerateRotationPattern
 @using AttendanceSystem.Application.DTOs
+@using AttendanceSystem.Domain.Aggregates.EmployeeAggregate
 @using MediatR
 @using ShiftTypeEnum = AttendanceSystem.Domain.Enumerations.ShiftType
 @using WeekDayEnum = AttendanceSystem.Domain.Enumerations.WeekDay
@@ -62,6 +63,15 @@
                         <MudItem xs="12" sm="6">
                             <MudTextField @bind-Value="LastName" Label="Apellido" Required="true" RequiredError="El apellido es requerido" />
                         </MudItem>
+                        @if (!IsSelectedBranchExternal)
+                        {
+                            <MudItem xs="12" sm="6">
+                                <MudTextField T="string" Value="Curp" ValueChanged="OnCurpChanged" Label="CURP"
+                                              Required="@IsCurpRequired" RequiredError="La CURP es requerida"
+                                              MaxLength="18" Immediate="true"
+                                              HelperText="@CurpHelperText" />
+                            </MudItem>
+                        }
                         <MudItem xs="12" sm="6">
                             <MudDatePicker @bind-Date="_hireDate" Label="Fecha de Contratación" Required="@(!IsSelectedBranchExternal)" Editable="true" Mask="@(new DateMask("dd/MM/yyyy"))" Disabled="@(IsSelectedBranchExternal)" />
                         </MudItem>
@@ -302,6 +312,7 @@
     [Parameter] public string Id { get; set; } = string.Empty;
     [Parameter] public string FirstName { get; set; } = string.Empty;
     [Parameter] public string LastName { get; set; } = string.Empty;
+    [Parameter] public string? Curp { get; set; }
     [Parameter] public string Email { get; set; } = string.Empty;
     [Parameter] public string? PhoneNumber { get; set; }
     [Parameter] public DateTime HireDate { get; set; } = DateTime.Today;
@@ -371,7 +382,18 @@
     private bool _loading = true;
     private bool _canEditOvertime;
     private bool _hasSchedulePermission;
+    private bool _canClearCurp;
+    private string? _originalCurp;
     private bool _isEditing => !string.IsNullOrEmpty(EmployeeId) || ExternalEmployeeId.HasValue;
+    private bool IsCurpRequired => !IsSelectedBranchExternal && (!_isEditing || (!string.IsNullOrEmpty(_originalCurp) && !_canClearCurp));
+    private string CurpHelperText => !_isEditing
+        ? "18 caracteres (obligatoria para nuevos empleados)"
+        : string.IsNullOrEmpty(_originalCurp)
+            ? "Pendiente de capturar (opcional en empleados existentes)"
+            : _canClearCurp
+                ? "18 caracteres (editable; como administrador puede dejarla vacía si se asignó por error)"
+                : "18 caracteres (editable para corregir errores de captura)";
+    private void OnCurpChanged(string? value) => Curp = value?.ToUpperInvariant();
     // Caso 13: el alta lleva horario; cambiarlo después es de RH y Administrador.
     private bool _canEditSchedule => _hasSchedulePermission || !_isEditing;
     private bool IsSelectedBranchExternal => _branches.FirstOrDefault(b => b.Id == BranchId)?.IsExternal ?? false;
@@ -425,6 +447,8 @@
         _hasSchedulePermission = await UiPermissions.HasAsync(Permissions.EmployeesEditSchedule);
         _canEditOvertime = await UiPermissions.HasAsync(Permissions.EmployeesEditOvertime);
         _canManageLeave = await UiPermissions.HasAsync(Permissions.EmployeesLeave);
+        _canClearCurp = await UiPermissions.HasAsync(Permissions.EmployeesDelete);
+        _originalCurp = CurpValidator.Normalize(Curp);
 
         _hireDate = HireDate;
         
@@ -651,6 +675,12 @@
 
         if (!IsSelectedBranchExternal)
         {
+            if (CurpValidator.Validate(Curp, required: IsCurpRequired) is { } curpError)
+            {
+                Snackbar.Add(curpError, Severity.Warning);
+                return;
+            }
+
             if (DepartmentId == Guid.Empty ||
                 PositionId == Guid.Empty ||
                 !_hireDate.HasValue ||
@@ -876,7 +906,8 @@
                     DevicePrivilege,
                     effectiveRestDays,
                     HasDatedChange ? _effectiveFrom : null,
-                    StartsLeave ? _effectiveTo : null);
+                    StartsLeave ? _effectiveTo : null,
+                    CurpValidator.Normalize(Curp));
             }
             else
             {
@@ -903,7 +934,8 @@
                     DevicePassword,
                     Photo,
                     DevicePrivilege,
-                    effectiveRestDays);
+                    effectiveRestDays,
+                    CurpValidator.Normalize(Curp));
             }
         }
 

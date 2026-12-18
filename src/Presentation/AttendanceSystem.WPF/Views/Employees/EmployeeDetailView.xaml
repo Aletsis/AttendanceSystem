@@ -123,6 +123,13 @@
                                     <TextBlock Text="Teléfono" Style="{StaticResource FormLabelStyle}"/>
                                     <TextBox Text="{Binding PhoneNumber}" Style="{StaticResource FormTextBoxStyle}"/>
                                 </StackPanel>
+
+                                <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource FormFieldStyle}">
+                                    <TextBlock Text="{Binding CurpLabel}" Style="{StaticResource FormLabelStyle}"/>
+                                    <TextBox Text="{Binding Curp, UpdateSourceTrigger=PropertyChanged}" MaxLength="18" CharacterCasing="Upper"
+                                             Style="{StaticResource FormTextBoxStyle}" mah:TextBoxHelper.Watermark="18 caracteres (ej. ABCD900101HDFXYZ01)"/>
+                                    <TextBlock Text="{Binding CurpHelperText}" Style="{StaticResource FormHelperStyle}" Margin="0,4,0,0"/>
+                                </StackPanel>
                             </Grid>
                         </ScrollViewer>
                     </TabItem>

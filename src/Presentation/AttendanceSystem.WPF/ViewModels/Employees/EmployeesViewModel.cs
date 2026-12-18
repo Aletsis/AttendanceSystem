@@ -221,6 +221,7 @@ namespace AttendanceSystem.WPF.ViewModels.Employees
                             Id = emp.Id,
                             EmployeeNumber = emp.Id,
                             FullName = emp.FullName,
+                            Curp = emp.Curp ?? string.Empty,
                             Email = emp.Email,
                             Phone = emp.PhoneNumber ?? "N/A",
                             DepartmentName = emp.DepartmentName,
@@ -260,6 +261,7 @@ namespace AttendanceSystem.WPF.ViewModels.Employees
                 query = query.Where(e =>
                     e.FullName.ToLower().Contains(searchLower) ||
                     e.EmployeeNumber.ToLower().Contains(searchLower) ||
+                    e.Curp.ToLower().Contains(searchLower) ||
                     e.Email.ToLower().Contains(searchLower) ||
                     e.DepartmentName.ToLower().Contains(searchLower) ||
                     e.PositionName.ToLower().Contains(searchLower));
@@ -622,7 +624,8 @@ namespace AttendanceSystem.WPF.ViewModels.Employees
                                 OvertimeCalculationMethod.NoRounding,
                                 OvertimeCapType.None,
                                 null,
-                                false);
+                                false,
+                                Curp: item.Curp);
 
                             var createResult = await _mediator.Send(command);
                             if (createResult.IsSuccess) summary.Success();
@@ -753,6 +756,7 @@ namespace AttendanceSystem.WPF.ViewModels.Employees
         public string Id { get; set; } = string.Empty;
         public string EmployeeNumber { get; set; } = string.Empty;
         public string FullName { get; set; } = string.Empty;
+        public string Curp { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string Phone { get; set; } = string.Empty;
         public string DepartmentName { get; set; } = string.Empty;
@@ -771,6 +775,7 @@ namespace AttendanceSystem.WPF.ViewModels.Employees
         public string BranchCode { get; set; } = string.Empty;
         public string EmployeeNumber { get; set; } = string.Empty;
         public string FullName { get; set; } = string.Empty;
+        public string Curp { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string Phone { get; set; } = string.Empty;
         public string Department { get; set; } = string.Empty;
