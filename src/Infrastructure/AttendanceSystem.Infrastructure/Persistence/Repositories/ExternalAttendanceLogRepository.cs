@@ -68,4 +68,31 @@ public class ExternalAttendanceLogRepository : IExternalAttendanceLogRepository
             .Take(take)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<ExternalAttendanceLog>> QueryAsync(
+        DateTime startUtc,
+        DateTime endUtcExclusive,
+        string? branchCode = null,
+        ExternalLogStatus? status = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.ExternalAttendanceLogs
+            .AsNoTracking()
+            .Where(x => x.CheckTime >= startUtc && x.CheckTime < endUtcExclusive);
+
+        if (!string.IsNullOrWhiteSpace(branchCode))
+        {
+            var code = branchCode.Trim().ToUpperInvariant();
+            query = query.Where(x => x.BranchCode == code);
+        }
+
+        if (status != null)
+        {
+            query = query.Where(x => x.Status == status);
+        }
+
+        return await query
+            .OrderByDescending(x => x.CheckTime)
+            .ToListAsync(cancellationToken);
+    }
 }
