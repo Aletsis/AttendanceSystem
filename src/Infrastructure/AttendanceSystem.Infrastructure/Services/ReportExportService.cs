@@ -1676,6 +1676,52 @@ public class ReportExportService : IReportExportService
         return stream.ToArray();
     }
 
+    public byte[] GenerateExternalAttendanceLogsExcel(IEnumerable<ExternalAttendanceLogViewDto> logs)
+    {
+        using var workbook = new XLWorkbook();
+        var worksheet = workbook.Worksheets.Add("Logs Externos");
+
+        string[] headers = {
+            "Sucursal", "Código", "ID Empleado", "Nombre", "Fecha", "Hora",
+            "Método", "Dispositivo", "Estado", "Reintentos", "Error"
+        };
+        for (int i = 0; i < headers.Length; i++)
+        {
+            var cell = worksheet.Cell(1, i + 1);
+            cell.Value = headers[i];
+            StyleHeaderCell(cell);
+        }
+
+        var sortedLogs = logs
+            .OrderBy(x => x.BranchCode, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(x => long.TryParse(x.EmployeeId, out var id) ? id : long.MaxValue)
+            .ThenBy(x => x.EmployeeId, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(x => x.CheckTime);
+
+        int row = 2;
+        foreach (var log in sortedLogs)
+        {
+            SetCell(worksheet, row, 1, log.BranchName);
+            SetCell(worksheet, row, 2, log.BranchCode);
+            SetCell(worksheet, row, 3, log.EmployeeId);
+            SetCell(worksheet, row, 4, log.EmployeeName);
+            SetCell(worksheet, row, 5, log.CheckTime.ToString("dd/MM/yyyy"));
+            SetCell(worksheet, row, 6, log.CheckTime.ToString("HH:mm:ss"));
+            SetCell(worksheet, row, 7, log.VerifyMethod);
+            SetCell(worksheet, row, 8, log.DeviceName);
+            SetCell(worksheet, row, 9, log.StatusName);
+            SetCell(worksheet, row, 10, log.RetryCount);
+            SetCell(worksheet, row, 11, log.ErrorMessage ?? string.Empty);
+            row++;
+        }
+
+        worksheet.Columns().AdjustToContents();
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
+
     public byte[] GenerateContpaqiNominaExport(IEnumerable<AttendanceReportViewDto> attendanceData)
     {
         var sb = new System.Text.StringBuilder();

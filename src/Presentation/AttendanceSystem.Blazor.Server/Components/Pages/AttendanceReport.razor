@@ -289,7 +289,7 @@
         var branchResult = await Mediator.Send(new GetBranchesQuery());
         if (branchResult.IsSuccess)
         {
-            Branches = branchResult.Value.ToList();
+            Branches = branchResult.Value.Where(b => !b.IsExternal).ToList();
         }
 
         await LoadData();

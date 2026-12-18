@@ -1,4 +1,5 @@
 using AttendanceSystem.Domain.Aggregates.ExternalLogAggregate;
+using AttendanceSystem.Domain.Enumerations;
 
 namespace AttendanceSystem.Domain.Repositories;
 
@@ -14,4 +15,10 @@ public interface IExternalAttendanceLogRepository
     /// </summary>
     Task<IReadOnlyList<ExternalAttendanceLog>> ExcludeAlreadyStoredAsync(IReadOnlyList<ExternalAttendanceLog> candidates, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ExternalAttendanceLog>> GetRecentLogsAsync(int take = 50, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ExternalAttendanceLog>> QueryAsync(
+        DateTime startUtc,
+        DateTime endUtcExclusive,
+        string? branchCode = null,
+        ExternalLogStatus? status = null,
+        CancellationToken cancellationToken = default);
 }
