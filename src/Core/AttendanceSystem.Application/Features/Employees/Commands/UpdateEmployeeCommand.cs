@@ -243,11 +243,11 @@ public sealed class UpdateEmployeeCommandHandler : IRequestHandler<UpdateEmploye
                     {
                         var openRange = _closures != null
                             ? await _closures.OpenRangeAsync(fromDate.Date, DateTime.Today, cancellationToken)
-                            : (Start: fromDate.Date, End: DateTime.Today);
+                            : (From: fromDate.Date, To: DateTime.Today);
 
                         if (openRange is { } range)
                         {
-                            foreach (var (sliceStart, sliceEnd) in DateRangePolicy.Slices(range.Start, range.End, DateRangePolicy.MaxRecalculationDays))
+                            foreach (var (sliceStart, sliceEnd) in DateRangePolicy.Slices(range.From, range.To, DateRangePolicy.MaxRecalculationDays))
                             {
                                 await _sender.Send(new ProcessDailyAttendanceCommand(sliceStart, sliceEnd, EmployeeId: employee.Id), cancellationToken);
                             }

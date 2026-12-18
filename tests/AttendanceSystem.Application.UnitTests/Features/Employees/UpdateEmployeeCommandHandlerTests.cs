@@ -419,5 +419,40 @@ public class UpdateEmployeeCommandHandlerTests
         act.Should().NotThrow();
         employee.AssignmentOn(employee.HireDate).ShiftType.Should().Be(ShiftType.Vespertino);
     }
+
+    [Fact]
+    public async Task Handle_ScheduleChangeWithPastEffectiveFrom_TriggersImmediateRecalculation()
+    {
+        SetupLookups();
+        var effectiveFrom = DateTime.Today.AddDays(-7);
+        var senderMock = new Mock<MediatR.ISender>();
+        senderMock
+            .Setup(s => s.Send(It.IsAny<AttendanceSystem.Application.Features.Attendance.Commands.ProcessDailyAttendance.ProcessDailyAttendanceCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(8);
+
+        var handler = new UpdateEmployeeCommandHandler(
+            _employeeRepoMock.Object,
+            _branchRepoMock.Object,
+            _departmentRepoMock.Object,
+            _positionRepoMock.Object,
+            _shiftRepoMock.Object,
+            _unitOfWorkMock.Object,
+            Mock.Of<IAttendanceCalculationLockService>(),
+            _consolidationMock.Object,
+            _wakeupMock.Object,
+            _rosterRepoMock.Object,
+            _loggerMock.Object,
+            sender: senderMock.Object);
+
+        var result = await handler.Handle(ValidCommand(effectiveFrom, scheduleId: _sampleShift.Id.Value.ToString()), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        senderMock.Verify(s => s.Send(
+            It.Is<AttendanceSystem.Application.Features.Attendance.Commands.ProcessDailyAttendance.ProcessDailyAttendanceCommand>(c =>
+                c.EmployeeId == _sampleEmployee.Id &&
+                c.StartDate.Date == effectiveFrom.Date &&
+                c.EndDate.Date == DateTime.Today),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
 }
 
