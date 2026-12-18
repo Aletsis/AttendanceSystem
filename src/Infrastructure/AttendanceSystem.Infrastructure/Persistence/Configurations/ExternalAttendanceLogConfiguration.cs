@@ -58,5 +58,7 @@ public class ExternalAttendanceLogConfiguration : IEntityTypeConfiguration<Exter
 
         builder.HasIndex(x => new { x.BranchCode, x.Status });
         builder.HasIndex(x => x.CreatedAt);
+        builder.HasIndex(x => x.CheckTime);
+        builder.HasIndex(x => new { x.BranchCode, x.EmployeeId, x.CheckTime }).IsUnique();
     }
 }
