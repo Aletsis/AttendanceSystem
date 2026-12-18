@@ -87,14 +87,14 @@ public sealed class GetExternalAttendanceLogsQueryHandler
             }
         }
 
-        var devices = await _deviceRepository.GetAllAsync(cancellationToken);
+        var devices = await _deviceRepository.GetAllDevicesAsync(cancellationToken);
         var deviceNameById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var d in devices)
         {
             deviceNameById.TryAdd(d.Id.Value, d.Name);
-            if (!string.IsNullOrWhiteSpace(d.SerialNumber))
+            if (!string.IsNullOrWhiteSpace(d.HardwareInfo?.SerialNumber))
             {
-                deviceNameById.TryAdd(d.SerialNumber, d.Name);
+                deviceNameById.TryAdd(d.HardwareInfo.SerialNumber, d.Name);
             }
         }
 

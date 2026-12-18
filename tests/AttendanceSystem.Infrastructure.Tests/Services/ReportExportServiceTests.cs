@@ -177,4 +177,52 @@ public class ReportExportServiceTests
 
         sheet.Cell(5, scheduledInColumn).GetString().Should().Be("Flexible");
     }
+
+    [Fact]
+    public void ExternalAttendanceLogsExcel_WritesHeadersAndSortedRows()
+    {
+        var logs = new[]
+        {
+            new ExternalAttendanceLogViewDto
+            {
+                Id = Guid.NewGuid(),
+                BranchCode = "B01",
+                BranchName = "Sucursal Norte",
+                EmployeeId = "20",
+                EmployeeName = "Maria Ruiz",
+                CheckTime = new DateTime(2026, 12, 17, 9, 15, 0),
+                VerifyMethod = "Huella",
+                DeviceName = "Reloj Recepción",
+                StatusId = 2,
+                StatusName = "Transferido",
+                RetryCount = 0
+            },
+            new ExternalAttendanceLogViewDto
+            {
+                Id = Guid.NewGuid(),
+                BranchCode = "B01",
+                BranchName = "Sucursal Norte",
+                EmployeeId = "5",
+                EmployeeName = "Luis Perez",
+                CheckTime = new DateTime(2026, 12, 17, 8, 5, 0),
+                VerifyMethod = "Tarjeta",
+                DeviceName = "Reloj Recepción",
+                StatusId = 3,
+                StatusName = "Fallido",
+                RetryCount = 2,
+                ErrorMessage = "Sin conexión"
+            }
+        };
+
+        var sheet = Sheet(new ReportExportService().GenerateExternalAttendanceLogsExcel(logs));
+
+        sheet.Name.Should().Be("Logs Externos");
+        sheet.Cell(1, 1).GetString().Should().Be("Sucursal");
+        sheet.Cell(1, 9).GetString().Should().Be("Estado");
+        sheet.Cell(2, 3).GetString().Should().Be("5");
+        sheet.Cell(2, 9).GetString().Should().Be("Fallido");
+        sheet.Cell(2, 11).GetString().Should().Be("Sin conexión");
+        sheet.Cell(3, 3).GetString().Should().Be("20");
+        sheet.Cell(3, 9).GetString().Should().Be("Transferido");
+    }
 }
