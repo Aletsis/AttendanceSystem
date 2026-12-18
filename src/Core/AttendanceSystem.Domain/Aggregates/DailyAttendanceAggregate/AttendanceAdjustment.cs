@@ -60,6 +60,9 @@ public sealed class AttendanceAdjustment : Entity<Guid>
     /// <summary>Caso 11: clasificación de RH de cada salida, por el marcaje de salida.</summary>
     public Dictionary<Guid, TemporaryExitStatus> ExitClassifications { get; private set; } = new();
 
+    /// <summary>Motivo de RH por cada salida temporal, indexado por el marcaje de salida.</summary>
+    public Dictionary<Guid, string> ExitNotes { get; private set; } = new();
+
     // Overrides de configuración de horas extras
     public bool? OvertimeAuthorizedOverride { get; private set; }
     public bool? CalculateOvertimeBeforeEntryOverride { get; private set; }
@@ -352,6 +355,11 @@ public sealed class AttendanceAdjustment : Entity<Guid>
             ExitClassifications[replacement.Value] = status;
             changed = true;
         }
+        if (ExitNotes.Remove(original.Value, out var exitNote))
+        {
+            ExitNotes[replacement.Value] = exitNote;
+            changed = true;
+        }
         if (changed) Touch(updatedBy, "Marcaje corregido");
         return changed;
     }
@@ -359,9 +367,27 @@ public sealed class AttendanceAdjustment : Entity<Guid>
     /// <summary>Caso 11: clasifica una salida (por su marcaje de salida); null retira la decisión.</summary>
     public void ClassifyExit(Guid exitRecordId, TemporaryExitStatus? status, string updatedBy, string? note = null)
     {
-        if (status is { } value) ExitClassifications[exitRecordId] = value;
-        else ExitClassifications.Remove(exitRecordId);
-        if (!string.IsNullOrWhiteSpace(note)) TemporaryExitNote = note;
+        if (status is { } value)
+        {
+            ExitClassifications[exitRecordId] = value;
+            if (!string.IsNullOrWhiteSpace(note))
+            {
+                var cleanNote = note.Trim();
+                ExitNotes[exitRecordId] = cleanNote;
+                TemporaryExitNote = cleanNote;
+            }
+            else
+            {
+                ExitNotes.Remove(exitRecordId);
+                TemporaryExitNote = ExitNotes.Count > 0 ? ExitNotes.Values.LastOrDefault() : null;
+            }
+        }
+        else
+        {
+            ExitClassifications.Remove(exitRecordId);
+            ExitNotes.Remove(exitRecordId);
+            TemporaryExitNote = ExitNotes.Count > 0 ? ExitNotes.Values.LastOrDefault() : null;
+        }
         Touch(updatedBy, status is { } s ? $"Clasificación de salida temporal a {s}" : "Clasificación de salida retirada");
     }
 
