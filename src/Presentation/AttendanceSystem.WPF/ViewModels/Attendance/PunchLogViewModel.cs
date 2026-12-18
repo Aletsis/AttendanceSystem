@@ -13,6 +13,7 @@ using AttendanceSystem.Application.Features.Attendance.Decisions;
 using AttendanceSystem.Application.Features.Attendance.Queries.GetAttendanceLogs;
 using AttendanceSystem.Application.Features.Employees.Queries;
 using AttendanceSystem.Application.Features.Shifts.Queries.GetShifts;
+using AttendanceSystem.Domain.Aggregates.DailyAttendanceAggregate;
 using Permissions = AttendanceSystem.Application.Authorization.Permissions;
 
 namespace AttendanceSystem.WPF.ViewModels.Attendance
@@ -152,7 +153,7 @@ namespace AttendanceSystem.WPF.ViewModels.Attendance
                 var logs = await _mediator.Send(new GetAttendanceLogsQuery(SelectedDate, employeeId));
                 Rows = new ObservableCollection<PunchRowItem>(logs
                     .OrderBy(l => l.CheckTime)
-                    .Select(l => new PunchRowItem(l, CanAdjust, AssignAsync)));
+                    .Select(l => new PunchRowItem(l, CanAdjust, AssignAsync, ClassifyTemporaryExitAsync)));
 
                 _dayState = null;
                 History.Clear();
@@ -204,6 +205,35 @@ namespace AttendanceSystem.WPF.ViewModels.Attendance
             await ApplyAsync(() => _mediator.Send(new ManuallyAssignAttendanceCommand(
                 record.EmployeeId, DateOnly.FromDateTime(SelectedDate), record.Id.ToString(), type,
                 ExpectedRevision: expected, Reason: reason)));
+        }
+
+        private async Task ClassifyTemporaryExitAsync(AttendanceLogViewDto record, TemporaryExitStatus? status)
+        {
+            string? note = null;
+            if (status.HasValue)
+            {
+                var label = status.Value switch
+                {
+                    TemporaryExitStatus.Lunch => "Comida",
+                    TemporaryExitStatus.ApprovedPaid => "Permiso con goce",
+                    TemporaryExitStatus.ApprovedUnpaid => "Permiso sin goce",
+                    TemporaryExitStatus.Dismissed => "Error de checada",
+                    _ => status.Value.ToString()
+                };
+                var returnText = record.TemporaryExitReturnTime.HasValue
+                    ? $" a {record.TemporaryExitReturnTime.Value:HH:mm}"
+                    : string.Empty;
+                var minutesText = record.TemporaryExitMinutes.HasValue ? $" ({record.TemporaryExitMinutes.Value} min)" : string.Empty;
+                note = await _dialogService.AskReasonAsync(
+                    $"Clasificar como {label}",
+                    $"{record.EmployeeName}: salida temporal de {record.CheckTime:HH:mm}{returnText}{minutesText} el {(record.AssignedDate ?? SelectedDate):dd/MM/yyyy}.");
+                if (note == null) return;
+            }
+
+            var targetDate = DateOnly.FromDateTime(record.AssignedDate ?? SelectedDate);
+            var expected = record.DayRevision ?? (SelectedEmployee?.Id == record.EmployeeId ? _dayState?.Revision : null);
+            await ApplyAsync(() => _mediator.Send(new ClassifyTemporaryExitCommand(
+                record.EmployeeId, targetDate, record.Id, status, note, ExpectedRevision: expected)));
         }
 
         private async Task ChangeShiftAsync(Guid shiftId, string shiftName)
@@ -315,7 +345,11 @@ namespace AttendanceSystem.WPF.ViewModels.Attendance
     /// <summary>Un marcaje del día, listo para mostrar.</summary>
     public sealed class PunchRowItem
     {
-        public PunchRowItem(AttendanceLogViewDto source, bool canAdjust, Func<AttendanceLogViewDto, string, Task> assign)
+        public PunchRowItem(
+            AttendanceLogViewDto source,
+            bool canAdjust,
+            Func<AttendanceLogViewDto, string, Task> assign,
+            Func<AttendanceLogViewDto, TemporaryExitStatus?, Task>? classifyExit = null)
         {
             Source = source;
             Assignment = source.AssignedDate is { } assigned && assigned.Date != source.CheckTime.Date
@@ -332,31 +366,42 @@ namespace AttendanceSystem.WPF.ViewModels.Attendance
             // Un marcaje anulado ya no cuenta: no se reasigna.
             if (canAdjust && !source.IsVoided)
             {
+                var actions = new List<RowAction>();
                 if (source.IsSplitShift)
                 {
-                    Actions = new[]
-                    {
-                        Action("Asignar como entrada (B1)", "Entrada"),
-                        Action("Asignar como salida B1", "Salida B1"),
-                        Action("Asignar como entrada B2", "Entrada B2"),
-                        Action("Asignar como salida (B2)", "Salida"),
-                        Action("Desasignar (no usar en el cálculo)", "None"),
-                        Action("Restaurar el cálculo automático", "Restaurar")
-                    };
+                    actions.Add(Action("Asignar como entrada (B1)", "Entrada"));
+                    actions.Add(Action("Asignar como salida B1", "Salida B1"));
+                    actions.Add(Action("Asignar como entrada B2", "Entrada B2"));
+                    actions.Add(Action("Asignar como salida (B2)", "Salida"));
+                    actions.Add(Action("Desasignar (no usar en el cálculo)", "None"));
+                    actions.Add(Action("Restaurar el cálculo automático", "Restaurar"));
                 }
                 else
                 {
-                    Actions = new[]
-                    {
-                        Action("Asignar como entrada", "Entrada"),
-                        Action("Asignar como salida", "Salida"),
-                        Action("Desasignar (no usar en el cálculo)", "None"),
-                        Action("Restaurar el cálculo automático", "Restaurar")
-                    };
+                    actions.Add(Action("Asignar como entrada", "Entrada"));
+                    actions.Add(Action("Asignar como salida", "Salida"));
+                    actions.Add(Action("Desasignar (no usar en el cálculo)", "None"));
+                    actions.Add(Action("Restaurar el cálculo automático", "Restaurar"));
                 }
+
+                if (source.IsTemporaryExit && classifyExit != null)
+                {
+                    actions.Add(ClassifyAction("Clasificar como Comida", TemporaryExitStatus.Lunch));
+                    actions.Add(ClassifyAction("Clasificar como Permiso con goce", TemporaryExitStatus.ApprovedPaid));
+                    actions.Add(ClassifyAction("Clasificar como Permiso sin goce", TemporaryExitStatus.ApprovedUnpaid));
+                    actions.Add(ClassifyAction("Clasificar como Error de checada", TemporaryExitStatus.Dismissed));
+                    var automatic = source.IsAutomaticLunch ? TemporaryExitStatus.Lunch : TemporaryExitStatus.Pending;
+                    if (source.TemporaryExitStatus != automatic)
+                    {
+                        actions.Add(ClassifyAction("Quitar clasificación (Restaurar)", null));
+                    }
+                }
+
+                Actions = actions;
             }
 
             RowAction Action(string header, string type) => new(header, new DelegateCommand(async () => await assign(source, type)));
+            RowAction ClassifyAction(string header, TemporaryExitStatus? status) => new(header, new DelegateCommand(async () => await classifyExit!(source, status)));
         }
 
         public AttendanceLogViewDto Source { get; }
