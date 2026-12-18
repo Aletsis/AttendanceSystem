@@ -42,8 +42,49 @@ public class ReportExportServiceTests
 
         var sheet = Sheet(new ReportExportService().GenerateExcel(data, Sunday4, Sunday4.AddDays(14), "Empresa", null));
 
-        sheet.Cell(5, 8).GetString().Should().Be("2", "columna Descanso: número de descansos trabajados");
-        sheet.Cell(5, 10).GetString().Should().Be("2", "prima dominical: domingos con al menos un marcaje");
+        sheet.Cell(4, 5).GetString().Should().Be("Días Laborados");
+        sheet.Cell(5, 5).GetString().Should().Be("2", "descansos trabajados y checadas incompletas cuentan como días laborados");
+        sheet.Cell(5, 9).GetString().Should().Be("2", "columna Descanso: número de descansos trabajados");
+        sheet.Cell(5, 11).GetString().Should().Be("2", "prima dominical: domingos con al menos un marcaje");
+    }
+
+    [Fact]
+    public void SummaryExcel_CountsWorkedDays_IncludingWorkedRestAndIncompletePunches_ExcludingAbsencesAndUnworkedRests()
+    {
+        var data = new[]
+        {
+            // Día normal completo -> cuenta
+            new AttendanceReportViewDto
+            {
+                EmployeeId = "100", EmployeeName = "Empleado Uno", Date = Sunday4.AddDays(1),
+                HasPunches = true, ActualCheckIn = Sunday4.AddDays(1).AddHours(8), ActualCheckOut = Sunday4.AddDays(1).AddHours(17),
+                TotalWorkedMinutes = 480
+            },
+            // Día con checada incompleta (solo entrada, 0 min trabajados) -> cuenta
+            new AttendanceReportViewDto
+            {
+                EmployeeId = "100", EmployeeName = "Empleado Uno", Date = Sunday4.AddDays(2),
+                HasPunches = true, ActualCheckIn = Sunday4.AddDays(2).AddHours(8), MissingCheckOut = true,
+                TotalWorkedMinutes = 0
+            },
+            // Descanso laborado -> cuenta
+            Day(Sunday4, workedOnRest: true, hasPunches: true, workedMinutes: 300),
+            // Descanso no laborado -> NO cuenta
+            Day(Sunday4.AddDays(7), workedOnRest: false, hasPunches: false, workedMinutes: 0),
+            // Falta -> NO cuenta
+            new AttendanceReportViewDto
+            {
+                EmployeeId = "100", EmployeeName = "Empleado Uno", Date = Sunday4.AddDays(3),
+                IsAbsent = true, HasPunches = false, TotalWorkedMinutes = 0
+            }
+        };
+
+        var sheet = Sheet(new ReportExportService().GenerateExcel(data, Sunday4, Sunday4.AddDays(7), "Empresa", null));
+
+        sheet.Cell(4, 5).GetString().Should().Be("Días Laborados");
+        sheet.Cell(5, 5).GetString().Should().Be("3");
+        sheet.Cell(5, 8).GetString().Should().Be("1", "faltas");
+        sheet.Cell(5, 9).GetString().Should().Be("1", "descansos trabajados");
     }
 
     [Fact]
