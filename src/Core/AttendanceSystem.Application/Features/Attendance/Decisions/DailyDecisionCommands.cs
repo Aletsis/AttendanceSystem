@@ -1,5 +1,6 @@
 using AttendanceSystem.Application.Common;
 using AttendanceSystem.Domain.Aggregates.DailyAttendanceAggregate;
+using AttendanceSystem.Domain.Repositories;
 using AttendanceSystem.Domain.ValueObjects;
 
 namespace AttendanceSystem.Application.Features.Attendance.Decisions;
@@ -21,8 +22,15 @@ public sealed record ClassifyTemporaryExitCommand(
 public sealed class ClassifyTemporaryExitCommandHandler : IRequestHandler<ClassifyTemporaryExitCommand, Result<AttendanceDecisionOutcome>>
 {
     private readonly AttendanceDecisionService _decisions;
+    private readonly IDailyAttendanceRepository? _dailyAttendances;
 
-    public ClassifyTemporaryExitCommandHandler(AttendanceDecisionService decisions) => _decisions = decisions;
+    public ClassifyTemporaryExitCommandHandler(
+        AttendanceDecisionService decisions,
+        IDailyAttendanceRepository? dailyAttendances = null)
+    {
+        _decisions = decisions;
+        _dailyAttendances = dailyAttendances;
+    }
 
     public Task<Result<AttendanceDecisionOutcome>> Handle(ClassifyTemporaryExitCommand request, CancellationToken cancellationToken)
     {
@@ -31,16 +39,28 @@ public sealed class ClassifyTemporaryExitCommandHandler : IRequestHandler<Classi
             return Task.FromResult(Result<AttendanceDecisionOutcome>.Failure("Una salida se clasifica como comida, con goce, sin goce o error de checada."));
         }
 
+        var employeeId = EmployeeId.From(request.EmployeeId);
+        var date = request.Date.ToDateTime(TimeOnly.MinValue);
+
         return _decisions.DecideAsync(
-            EmployeeId.From(request.EmployeeId),
-            request.Date.ToDateTime(TimeOnly.MinValue),
+            employeeId,
+            date,
             "SalidaTemporal",
             request.Note,
             request.ExpectedRevision,
-            (context, adjustment) =>
+            async (context, adjustment) =>
             {
+                if (_dailyAttendances != null && request.Status.HasValue)
+                {
+                    var daily = await _dailyAttendances.GetByEmployeeAndDateAsync(employeeId, date, cancellationToken);
+                    if (daily == null || !daily.TemporaryExits.Any(e => e.ExitRecordId == request.ExitRecordId))
+                    {
+                        return Result.Failure("El marcaje seleccionado no corresponde a una salida temporal detectada en esta jornada.");
+                    }
+                }
+
                 adjustment.ClassifyExit(request.ExitRecordId, request.Status, context.Author, request.Note);
-                return Task.FromResult(Result.Success());
+                return Result.Success();
             },
             cancellationToken);
     }

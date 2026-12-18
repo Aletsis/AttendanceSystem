@@ -39,3 +39,24 @@ public sealed record AttendanceLogViewDto
     public string? RegisteredBy { get; init; }
     public string? ManualReason { get; init; }
 }
+
+/// <summary>Marcaje crudo de un empleado externo registrado en esta sucursal (hora civil).</summary>
+public sealed record ExternalAttendanceLogViewDto
+{
+    public Guid Id { get; init; }
+    public string BranchCode { get; init; } = string.Empty;
+    public string BranchName { get; init; } = string.Empty;
+    public string EmployeeId { get; init; } = string.Empty;
+    public string EmployeeName { get; init; } = string.Empty;
+    public string? Department { get; init; }
+    public string? Position { get; init; }
+    /// <summary>Hora civil del marcaje en la zona horaria del sistema.</summary>
+    public DateTime CheckTime { get; init; }
+    public string VerifyMethod { get; init; } = string.Empty;
+    public string DeviceName { get; init; } = string.Empty;
+    public int StatusId { get; init; }
+    public string StatusName { get; init; } = string.Empty;
+    public int RetryCount { get; init; }
+    public string? ErrorMessage { get; init; }
+    public DateTime? TransferredAt { get; init; }
+}

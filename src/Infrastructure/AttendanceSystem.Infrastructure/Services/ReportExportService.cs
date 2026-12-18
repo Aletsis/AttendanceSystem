@@ -109,7 +109,7 @@ public class ReportExportService : IReportExportService
         int headerRow = 4;
         string[] headers = {
             "ID", "Nombre", "Horario Entrada", "Horario Salida",
-            "Tiempo Trabajado", "Tiempo Extra", "Falta", "Descanso", "Retardo", "Prima Dominical"
+            "Días Laborados", "Tiempo Trabajado", "Tiempo Extra", "Falta", "Descanso", "Retardo", "Prima Dominical"
         };
 
         for (int i = 0; i < headers.Length; i++)
@@ -126,6 +126,8 @@ public class ReportExportService : IReportExportService
         foreach (var group in grouped)
         {
             var emp = group.First();
+            // Días laborados: incluye jornadas normales, descansos trabajados y días con checada incompleta (excluye faltas y descansos no laborados).
+            var totalWorkedDays = group.Count(x => !x.IsAbsent && (x.HasPunches || x.WorkedOnRestDay || x.TotalWorkedMinutes > 0));
             var totalWorked = TimeSpan.FromMinutes(group.Sum(x => x.TotalWorkedMinutes));
             var totalOvertimeMinutes = group.Sum(x => x.RoundedOvertimeMinutes);
             var totalAbsences = group.Count(x => x.IsAbsent);
@@ -140,12 +142,13 @@ public class ReportExportService : IReportExportService
             SetCell(worksheet, currentRow, 2, emp.EmployeeName);
             SetCell(worksheet, currentRow, 3, FormatPeriodScheduledIn(group));
             SetCell(worksheet, currentRow, 4, schedOut?.ToString(@"hh\:mm") ?? "--:--");
-            SetCell(worksheet, currentRow, 5, FormatTimespan(totalWorked));
-            SetCell(worksheet, currentRow, 6, FormatMinutes(totalOvertimeMinutes));
-            SetCell(worksheet, currentRow, 7, totalAbsences);
-            SetCell(worksheet, currentRow, 8, totalRestWorked);
-            SetCell(worksheet, currentRow, 9, totalLates);
-            SetCell(worksheet, currentRow, 10, sundayPremium);
+            SetCell(worksheet, currentRow, 5, totalWorkedDays);
+            SetCell(worksheet, currentRow, 6, FormatTimespan(totalWorked));
+            SetCell(worksheet, currentRow, 7, FormatMinutes(totalOvertimeMinutes));
+            SetCell(worksheet, currentRow, 8, totalAbsences);
+            SetCell(worksheet, currentRow, 9, totalRestWorked);
+            SetCell(worksheet, currentRow, 10, totalLates);
+            SetCell(worksheet, currentRow, 11, sundayPremium);
 
             currentRow++;
         }
@@ -1663,6 +1666,52 @@ public class ReportExportService : IReportExportService
             SetCell(worksheet, row, 3, log.CheckTime.ToString("dd/MM/yyyy"));
             SetCell(worksheet, row, 4, log.CheckTime.ToString("HH:mm:ss"));
             SetCell(worksheet, row, 5, log.EntryType);
+            row++;
+        }
+
+        worksheet.Columns().AdjustToContents();
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
+
+    public byte[] GenerateExternalAttendanceLogsExcel(IEnumerable<ExternalAttendanceLogViewDto> logs)
+    {
+        using var workbook = new XLWorkbook();
+        var worksheet = workbook.Worksheets.Add("Logs Externos");
+
+        string[] headers = {
+            "Sucursal", "Código", "ID Empleado", "Nombre", "Fecha", "Hora",
+            "Método", "Dispositivo", "Estado", "Reintentos", "Error"
+        };
+        for (int i = 0; i < headers.Length; i++)
+        {
+            var cell = worksheet.Cell(1, i + 1);
+            cell.Value = headers[i];
+            StyleHeaderCell(cell);
+        }
+
+        var sortedLogs = logs
+            .OrderBy(x => x.BranchCode, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(x => long.TryParse(x.EmployeeId, out var id) ? id : long.MaxValue)
+            .ThenBy(x => x.EmployeeId, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(x => x.CheckTime);
+
+        int row = 2;
+        foreach (var log in sortedLogs)
+        {
+            SetCell(worksheet, row, 1, log.BranchName);
+            SetCell(worksheet, row, 2, log.BranchCode);
+            SetCell(worksheet, row, 3, log.EmployeeId);
+            SetCell(worksheet, row, 4, log.EmployeeName);
+            SetCell(worksheet, row, 5, log.CheckTime.ToString("dd/MM/yyyy"));
+            SetCell(worksheet, row, 6, log.CheckTime.ToString("HH:mm:ss"));
+            SetCell(worksheet, row, 7, log.VerifyMethod);
+            SetCell(worksheet, row, 8, log.DeviceName);
+            SetCell(worksheet, row, 9, log.StatusName);
+            SetCell(worksheet, row, 10, log.RetryCount);
+            SetCell(worksheet, row, 11, log.ErrorMessage ?? string.Empty);
             row++;
         }
 

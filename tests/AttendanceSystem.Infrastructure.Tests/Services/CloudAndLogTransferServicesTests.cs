@@ -46,13 +46,13 @@ public class CloudAndLogTransferServicesTests
         disabledRes.IsSuccess.Should().BeTrue();
         disabledRes.Value.Should().Be(0);
 
-        // Cloud sync enabled with unreachable DB -> Fetch fails gracefully, Sync returns Success(0)
+        // Cloud sync enabled with unreachable DB -> Fetch fails and Sync propagates Failure (never silently succeeds)
         cfgRepo.Setup(r => r.GetConfigurationAsync(It.IsAny<CancellationToken>())).ReturnsAsync(CloudConfig(true, UnreachableConn));
         (await sut.FetchPendingLogsAsync("A01")).IsSuccess.Should().BeFalse();
         (await sut.MarkLogsAsDownloadedAsync(new[] { Guid.NewGuid() }, "A01")).IsSuccess.Should().BeFalse();
         var syncRes = await sut.SyncPendingLogsForBranchesAsync(new[] { "A01" });
-        syncRes.IsSuccess.Should().BeTrue();
-        syncRes.Value.Should().Be(0);
+        syncRes.IsSuccess.Should().BeFalse();
+        syncRes.Error.Should().Contain("A01");
 
         // Config repo throws -> Sync returns Failure
         cfgRepo.Setup(r => r.GetConfigurationAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("cfg err"));

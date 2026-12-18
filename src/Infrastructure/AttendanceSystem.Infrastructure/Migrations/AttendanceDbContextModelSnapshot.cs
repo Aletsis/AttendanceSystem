@@ -452,6 +452,12 @@ namespace AttendanceSystem.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("ExitNotes")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<bool?>("IsRestDayOverride")
                         .HasColumnType("boolean");
 
@@ -1476,9 +1482,14 @@ namespace AttendanceSystem.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CheckTime");
+
                     b.HasIndex("CreatedAt");
 
                     b.HasIndex("BranchCode", "Status");
+
+                    b.HasIndex("BranchCode", "EmployeeId", "CheckTime")
+                        .IsUnique();
 
                     b.ToTable("ExternalAttendanceLogs", (string)null);
                 });

@@ -10,7 +10,8 @@ public sealed record TemporaryExit(
     DateTime ReturnTime,
     int Minutes,
     TemporaryExitStatus Status,
-    bool IsAutomaticLunch = false)
+    bool IsAutomaticLunch = false,
+    string? Note = null)
 {
     /// <summary>Clasificación que tiene la salida sin decisión de RH.</summary>
     public TemporaryExitStatus AutomaticStatus => IsAutomaticLunch ? TemporaryExitStatus.Lunch : TemporaryExitStatus.Pending;

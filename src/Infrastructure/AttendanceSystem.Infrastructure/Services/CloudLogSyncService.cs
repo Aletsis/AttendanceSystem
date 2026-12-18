@@ -131,11 +131,18 @@ public class CloudLogSyncService : ICloudLogSyncService
             }
 
             int totalSynced = 0;
+            var branchErrors = new List<string>();
 
             foreach (var code in branchCodes)
             {
                 var fetchResult = await FetchPendingLogsAsync(code, cancellationToken);
-                if (!fetchResult.IsSuccess || !fetchResult.Value.Any())
+                if (!fetchResult.IsSuccess)
+                {
+                    branchErrors.Add($"Sucursal {code}: {fetchResult.Error}");
+                    continue;
+                }
+
+                if (!fetchResult.Value.Any())
                     continue;
 
                 var pendingLogs = fetchResult.Value;
@@ -148,10 +155,10 @@ public class CloudLogSyncService : ICloudLogSyncService
                 {
                     var sourceDeviceId = string.IsNullOrWhiteSpace(log.SourceDevice)
                         ? "CLOUD_SYNC"
-                        : $"CLOUD_{log.SourceDevice}";
+                        : $"CLOUD_{log.SourceDevice.Trim()}";
 
                     var recordCommand = new RecordAttendanceCommand(
-                        log.EmployeeId,
+                        log.EmployeeId.Trim(),
                         sourceDeviceId,
                         log.CheckTime,
                         log.VerifyMethod,
@@ -168,18 +175,9 @@ public class CloudLogSyncService : ICloudLogSyncService
                     }
                     else
                     {
-                        // Si falla porque ya existía (duplicado), aún así lo marcamos como descargado para no reintentarlo eternamente
-                        if (recordResult.Error.Contains("duplicad", StringComparison.OrdinalIgnoreCase) ||
-                            recordResult.Error.Contains("ya existe", StringComparison.OrdinalIgnoreCase))
-                        {
-                            downloadedIds.Add(log.Id);
-                        }
-                        else
-                        {
-                            _logger.LogWarning("No se pudo registrar log de empleado {EmpId} de la nube: {Error}",
-                                log.EmployeeId, recordResult.Error);
-                            failedIds.Add(log.Id);
-                        }
+                        _logger.LogWarning("No se pudo registrar log de empleado {EmpId} de la nube: {Error}",
+                            log.EmployeeId, recordResult.Error);
+                        failedIds.Add(log.Id);
                     }
                 }
 
@@ -190,6 +188,7 @@ public class CloudLogSyncService : ICloudLogSyncService
                     {
                         _logger.LogError("Error al confirmar descarga de {Count} logs en la nube para {Code}: {Error}",
                             downloadedIds.Count, code, markResult.Error);
+                        branchErrors.Add($"Confirmar descarga {code}: {markResult.Error}");
                     }
                 }
 
@@ -202,6 +201,11 @@ public class CloudLogSyncService : ICloudLogSyncService
                             failedIds.Count, code, releaseResult.Error);
                     }
                 }
+            }
+
+            if (branchErrors.Count > 0)
+            {
+                return Result<int>.Failure(string.Join(" | ", branchErrors));
             }
 
             _logger.LogInformation("Sincronización desde la nube completada: {Count} registros importados", totalSynced);

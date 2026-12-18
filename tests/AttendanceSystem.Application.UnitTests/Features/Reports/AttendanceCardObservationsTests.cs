@@ -105,4 +105,40 @@ public class AttendanceCardObservationsTests
             "mar 20/10: Falta",
             "mié 21/10: Sin entrada · Salida anticipada de 5 min");
     }
+
+    [Fact]
+    public void For_MultipleTemporaryExits_ShowsIndividualReasonsAndSkipsGenericAuditNotes()
+    {
+        var day = new AttendanceReportViewDto
+        {
+            Date = Monday,
+            TemporaryExits = new[]
+            {
+                new TemporaryExitDto(Guid.NewGuid(), Monday.AddHours(10), Monday.AddHours(10.5), 30, TemporaryExitStatus.ApprovedPaid, false, "Cita médica"),
+                new TemporaryExitDto(Guid.NewGuid(), Monday.AddHours(15), Monday.AddHours(16), 60, TemporaryExitStatus.ApprovedUnpaid, false, "Trámite bancario"),
+                new TemporaryExitDto(Guid.NewGuid(), Monday.AddHours(17), Monday.AddHours(17.25), 15, TemporaryExitStatus.ApprovedPaid, false, "Clasificado desde el reporte de asistencia")
+            }
+        };
+
+        AttendanceCardObservations.For(day, CardObservationKinds.TemporaryExit).Should().Equal(
+            "Salida temporal 10:00–10:30 (30 min) — permiso con goce: Cita médica",
+            "Salida temporal 15:00–16:00 (60 min) — permiso sin goce: Trámite bancario",
+            "Salida temporal 17:00–17:15 (15 min) — permiso con goce");
+    }
+
+    [Fact]
+    public void For_LegacyDayWithNote_IncludesNonGenericReason()
+    {
+        var day = new AttendanceReportViewDto
+        {
+            Date = Monday,
+            HasTemporaryExits = true,
+            TemporaryExitMinutes = 40,
+            TemporaryExitStatus = (int)TemporaryExitStatus.ApprovedPaid,
+            TemporaryExitNote = "Consulta IMSS"
+        };
+
+        AttendanceCardObservations.For(day, CardObservationKinds.TemporaryExit)
+            .Should().Equal("Salida temporal de 40 min — permiso con goce: Consulta IMSS");
+    }
 }

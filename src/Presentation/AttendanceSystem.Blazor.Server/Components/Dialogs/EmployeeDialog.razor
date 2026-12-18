@@ -277,7 +277,7 @@
                     <MudDatePicker @bind-Date="_effectiveFrom" Label="@EffectiveFromLabel" Required="true" Editable="true"
                                    Mask="@(new DateMask("dd/MM/yyyy"))" MinDate="_hireDate"
                                    MaxDate="@(Status != _originalStatus && !StartsLeave ? DateTime.Today : null)"
-                                   HelperText="Si la fecha es pasada, las jornadas desde esa fecha se recalculan automáticamente." />
+                                   HelperText="Si la fecha es igual o anterior a hoy, la asistencia se recalcula de inmediato al guardar (los días en periodos cerrados no se modifican)." />
                     @if (StartsLeave)
                     {
                         <MudDatePicker @bind-Date="_effectiveTo" Label="Hasta (opcional)" Editable="true" Clearable="true" Class="mt-2"

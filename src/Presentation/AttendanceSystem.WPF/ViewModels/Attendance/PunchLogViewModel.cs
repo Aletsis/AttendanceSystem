@@ -11,8 +11,11 @@ using AttendanceSystem.Application.Features.Attendance.Commands.ManuallyAssignAt
 using AttendanceSystem.Application.Features.Attendance.Commands.UpdateDailyShift;
 using AttendanceSystem.Application.Features.Attendance.Decisions;
 using AttendanceSystem.Application.Features.Attendance.Queries.GetAttendanceLogs;
+using AttendanceSystem.Application.Features.Attendance.Queries.GetExternalAttendanceLogs;
+using AttendanceSystem.Application.Features.Branches.Queries.GetBranches;
 using AttendanceSystem.Application.Features.Employees.Queries;
 using AttendanceSystem.Application.Features.Shifts.Queries.GetShifts;
+using AttendanceSystem.Domain.Aggregates.DailyAttendanceAggregate;
 using Permissions = AttendanceSystem.Application.Authorization.Permissions;
 
 namespace AttendanceSystem.WPF.ViewModels.Attendance
@@ -36,6 +39,14 @@ namespace AttendanceSystem.WPF.ViewModels.Attendance
         private DayAdjustmentStateDto? _dayState;
         private bool _loaded;
 
+        // Pestaña de empleados externos
+        private DateTime _externalStartDate = DateTime.Today;
+        private DateTime _externalEndDate = DateTime.Today;
+        private EmployeeOption? _selectedExternalBranch;
+        private string _externalEmployeeSearch = string.Empty;
+        private StatusOption? _selectedExternalStatus;
+        private ObservableCollection<ExternalAttendanceLogViewDto> _externalRows = new();
+
         public PunchLogViewModel(
             IMessageService messageService,
             IMediator mediator,
@@ -56,15 +67,33 @@ namespace AttendanceSystem.WPF.ViewModels.Attendance
             ClearRestDayOverrideCommand = new DelegateCommand(async () => await ClearRestDayOverrideAsync());
             PreviousDayCommand = new DelegateCommand(() => SelectedDate = SelectedDate.AddDays(-1));
             NextDayCommand = new DelegateCommand(() => SelectedDate = SelectedDate.AddDays(1));
+            LoadExternalLogsCommand = new DelegateCommand(async () => await LoadExternalLogsAsync());
+            ExportExternalLogsCommand = new DelegateCommand(async () => await ExportExternalLogsAsync());
+
+            ExternalStatuses.Add(new StatusOption(null, "Todos"));
+            ExternalStatuses.Add(new StatusOption(1, "Pendiente"));
+            ExternalStatuses.Add(new StatusOption(2, "Transferido"));
+            ExternalStatuses.Add(new StatusOption(3, "Fallido"));
+            _selectedExternalStatus = ExternalStatuses[0];
 
             _ = InitializeAsync();
         }
 
         public ObservableCollection<EmployeeOption> Employees { get; } = new();
+        public ObservableCollection<EmployeeOption> ExternalBranches { get; } = new();
+        public ObservableCollection<StatusOption> ExternalStatuses { get; } = new();
         public ObservableCollection<RowAction> ShiftActions { get; } = new();
         public ObservableCollection<AttendanceHistoryEntryDto> History { get; } = new();
 
         public ObservableCollection<PunchRowItem> Rows { get => _rows; private set => SetProperty(ref _rows, value); }
+        public ObservableCollection<ExternalAttendanceLogViewDto> ExternalRows { get => _externalRows; private set { if (SetProperty(ref _externalRows, value)) RaisePropertyChanged(nameof(ExternalSummary)); } }
+
+        public DateTime ExternalStartDate { get => _externalStartDate; set => SetProperty(ref _externalStartDate, value); }
+        public DateTime ExternalEndDate { get => _externalEndDate; set => SetProperty(ref _externalEndDate, value); }
+        public EmployeeOption? SelectedExternalBranch { get => _selectedExternalBranch; set => SetProperty(ref _selectedExternalBranch, value); }
+        public string ExternalEmployeeSearch { get => _externalEmployeeSearch; set => SetProperty(ref _externalEmployeeSearch, value); }
+        public StatusOption? SelectedExternalStatus { get => _selectedExternalStatus; set => SetProperty(ref _selectedExternalStatus, value); }
+        public string ExternalSummary => ExternalRows.Count == 0 ? "Sin marcajes externos" : $"{ExternalRows.Count} marcaje(s) externo(s)";
 
         public DateTime SelectedDate
         {
@@ -109,6 +138,8 @@ namespace AttendanceSystem.WPF.ViewModels.Attendance
         public ICommand ClearRestDayOverrideCommand { get; }
         public ICommand PreviousDayCommand { get; }
         public ICommand NextDayCommand { get; }
+        public ICommand LoadExternalLogsCommand { get; }
+        public ICommand ExportExternalLogsCommand { get; }
 
         private async Task InitializeAsync()
         {
@@ -123,6 +154,16 @@ namespace AttendanceSystem.WPF.ViewModels.Attendance
                 }
                 _selectedEmployee = Employees[0];
                 RaisePropertyChanged(nameof(SelectedEmployee));
+
+                ExternalBranches.Add(new EmployeeOption(string.Empty, "Todas las sucursales externas"));
+                var branches = await _mediator.Send(new GetBranchesQuery());
+                if (branches != null && branches.IsSuccess && branches.Value != null)
+                {
+                    foreach (var b in branches.Value.Where(x => x.IsExternal).OrderBy(x => x.Name))
+                        ExternalBranches.Add(new EmployeeOption(b.Code, $"{b.Code} - {b.Name}"));
+                }
+                _selectedExternalBranch = ExternalBranches[0];
+                RaisePropertyChanged(nameof(SelectedExternalBranch));
 
                 if (CanAdjust)
                 {
@@ -152,7 +193,7 @@ namespace AttendanceSystem.WPF.ViewModels.Attendance
                 var logs = await _mediator.Send(new GetAttendanceLogsQuery(SelectedDate, employeeId));
                 Rows = new ObservableCollection<PunchRowItem>(logs
                     .OrderBy(l => l.CheckTime)
-                    .Select(l => new PunchRowItem(l, CanAdjust, AssignAsync)));
+                    .Select(l => new PunchRowItem(l, CanAdjust, AssignAsync, ClassifyTemporaryExitAsync)));
 
                 _dayState = null;
                 History.Clear();
@@ -204,6 +245,35 @@ namespace AttendanceSystem.WPF.ViewModels.Attendance
             await ApplyAsync(() => _mediator.Send(new ManuallyAssignAttendanceCommand(
                 record.EmployeeId, DateOnly.FromDateTime(SelectedDate), record.Id.ToString(), type,
                 ExpectedRevision: expected, Reason: reason)));
+        }
+
+        private async Task ClassifyTemporaryExitAsync(AttendanceLogViewDto record, TemporaryExitStatus? status)
+        {
+            string? note = null;
+            if (status.HasValue)
+            {
+                var label = status.Value switch
+                {
+                    TemporaryExitStatus.Lunch => "Comida",
+                    TemporaryExitStatus.ApprovedPaid => "Permiso con goce",
+                    TemporaryExitStatus.ApprovedUnpaid => "Permiso sin goce",
+                    TemporaryExitStatus.Dismissed => "Error de checada",
+                    _ => status.Value.ToString()
+                };
+                var returnText = record.TemporaryExitReturnTime.HasValue
+                    ? $" a {record.TemporaryExitReturnTime.Value:HH:mm}"
+                    : string.Empty;
+                var minutesText = record.TemporaryExitMinutes.HasValue ? $" ({record.TemporaryExitMinutes.Value} min)" : string.Empty;
+                note = await _dialogService.AskReasonAsync(
+                    $"Clasificar como {label}",
+                    $"{record.EmployeeName}: salida temporal de {record.CheckTime:HH:mm}{returnText}{minutesText} el {(record.AssignedDate ?? SelectedDate):dd/MM/yyyy}.");
+                if (note == null) return;
+            }
+
+            var targetDate = DateOnly.FromDateTime(record.AssignedDate ?? SelectedDate);
+            var expected = record.DayRevision ?? (SelectedEmployee?.Id == record.EmployeeId ? _dayState?.Revision : null);
+            await ApplyAsync(() => _mediator.Send(new ClassifyTemporaryExitCommand(
+                record.EmployeeId, targetDate, record.Id, status, note, ExpectedRevision: expected)));
         }
 
         private async Task ChangeShiftAsync(Guid shiftId, string shiftName)
@@ -310,12 +380,71 @@ namespace AttendanceSystem.WPF.ViewModels.Attendance
                 await _messageService.ShowErrorAsync($"Error al exportar: {ex.Message}");
             }
         }
+
+        private async Task LoadExternalLogsAsync()
+        {
+            SetBusy(true, "Cargando marcajes externos...");
+            try
+            {
+                var branchCode = string.IsNullOrWhiteSpace(SelectedExternalBranch?.Id) ? null : SelectedExternalBranch.Id;
+                var logs = await _mediator.Send(new GetExternalAttendanceLogsQuery(
+                    ExternalStartDate,
+                    ExternalEndDate,
+                    branchCode,
+                    ExternalEmployeeSearch,
+                    SelectedExternalStatus?.Id));
+                ExternalRows = new ObservableCollection<ExternalAttendanceLogViewDto>(logs ?? Array.Empty<ExternalAttendanceLogViewDto>());
+            }
+            catch (Exception ex)
+            {
+                await _messageService.ShowErrorAsync($"Error al cargar marcajes externos: {ex.Message}");
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+        private async Task ExportExternalLogsAsync()
+        {
+            if (ExternalRows.Count == 0)
+            {
+                await _messageService.ShowWarningAsync("No hay marcajes externos para exportar.");
+                return;
+            }
+
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "Libro de Excel (*.xlsx)|*.xlsx",
+                FileName = $"Logs_Externos_{ExternalStartDate:yyyyMMdd}_{ExternalEndDate:yyyyMMdd}.xlsx",
+                Title = "Guardar marcajes externos"
+            };
+            if (dialog.ShowDialog() != true) return;
+
+            try
+            {
+                var data = ExternalRows.ToList();
+                var bytes = await Task.Run(() => _reportExportService.GenerateExternalAttendanceLogsExcel(data));
+                await System.IO.File.WriteAllBytesAsync(dialog.FileName, bytes);
+                await _messageService.ShowSuccessAsync("Marcajes externos exportados correctamente.");
+            }
+            catch (Exception ex)
+            {
+                await _messageService.ShowErrorAsync($"Error al exportar marcajes externos: {ex.Message}");
+            }
+        }
     }
+
+    public sealed record StatusOption(int? Id, string Display);
 
     /// <summary>Un marcaje del día, listo para mostrar.</summary>
     public sealed class PunchRowItem
     {
-        public PunchRowItem(AttendanceLogViewDto source, bool canAdjust, Func<AttendanceLogViewDto, string, Task> assign)
+        public PunchRowItem(
+            AttendanceLogViewDto source,
+            bool canAdjust,
+            Func<AttendanceLogViewDto, string, Task> assign,
+            Func<AttendanceLogViewDto, TemporaryExitStatus?, Task>? classifyExit = null)
         {
             Source = source;
             Assignment = source.AssignedDate is { } assigned && assigned.Date != source.CheckTime.Date
@@ -332,31 +461,42 @@ namespace AttendanceSystem.WPF.ViewModels.Attendance
             // Un marcaje anulado ya no cuenta: no se reasigna.
             if (canAdjust && !source.IsVoided)
             {
+                var actions = new List<RowAction>();
                 if (source.IsSplitShift)
                 {
-                    Actions = new[]
-                    {
-                        Action("Asignar como entrada (B1)", "Entrada"),
-                        Action("Asignar como salida B1", "Salida B1"),
-                        Action("Asignar como entrada B2", "Entrada B2"),
-                        Action("Asignar como salida (B2)", "Salida"),
-                        Action("Desasignar (no usar en el cálculo)", "None"),
-                        Action("Restaurar el cálculo automático", "Restaurar")
-                    };
+                    actions.Add(Action("Asignar como entrada (B1)", "Entrada"));
+                    actions.Add(Action("Asignar como salida B1", "Salida B1"));
+                    actions.Add(Action("Asignar como entrada B2", "Entrada B2"));
+                    actions.Add(Action("Asignar como salida (B2)", "Salida"));
+                    actions.Add(Action("Desasignar (no usar en el cálculo)", "None"));
+                    actions.Add(Action("Restaurar el cálculo automático", "Restaurar"));
                 }
                 else
                 {
-                    Actions = new[]
-                    {
-                        Action("Asignar como entrada", "Entrada"),
-                        Action("Asignar como salida", "Salida"),
-                        Action("Desasignar (no usar en el cálculo)", "None"),
-                        Action("Restaurar el cálculo automático", "Restaurar")
-                    };
+                    actions.Add(Action("Asignar como entrada", "Entrada"));
+                    actions.Add(Action("Asignar como salida", "Salida"));
+                    actions.Add(Action("Desasignar (no usar en el cálculo)", "None"));
+                    actions.Add(Action("Restaurar el cálculo automático", "Restaurar"));
                 }
+
+                if (source.IsTemporaryExit && classifyExit != null)
+                {
+                    actions.Add(ClassifyAction("Clasificar como Comida", TemporaryExitStatus.Lunch));
+                    actions.Add(ClassifyAction("Clasificar como Permiso con goce", TemporaryExitStatus.ApprovedPaid));
+                    actions.Add(ClassifyAction("Clasificar como Permiso sin goce", TemporaryExitStatus.ApprovedUnpaid));
+                    actions.Add(ClassifyAction("Clasificar como Error de checada", TemporaryExitStatus.Dismissed));
+                    var automatic = source.IsAutomaticLunch ? TemporaryExitStatus.Lunch : TemporaryExitStatus.Pending;
+                    if (source.TemporaryExitStatus != automatic)
+                    {
+                        actions.Add(ClassifyAction("Quitar clasificación (Restaurar)", null));
+                    }
+                }
+
+                Actions = actions;
             }
 
             RowAction Action(string header, string type) => new(header, new DelegateCommand(async () => await assign(source, type)));
+            RowAction ClassifyAction(string header, TemporaryExitStatus? status) => new(header, new DelegateCommand(async () => await classifyExit!(source, status)));
         }
 
         public AttendanceLogViewDto Source { get; }

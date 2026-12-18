@@ -14,6 +14,7 @@
 @using AttendanceSystem.Application.Common
 @inject CircuitMediator Mediator
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 @inject IReportExportService ExportService
 @inject IJSRuntime JS
 
@@ -288,7 +289,7 @@
         var branchResult = await Mediator.Send(new GetBranchesQuery());
         if (branchResult.IsSuccess)
         {
-            Branches = branchResult.Value.ToList();
+            Branches = branchResult.Value.Where(b => !b.IsExternal).ToList();
         }
 
         await LoadData();
@@ -327,9 +328,27 @@
 
     private async Task ClassifyTemporaryExit(AttendanceReportViewDto item, TemporaryExitDto exit, TemporaryExitStatus? status)
     {
+        string? note = null;
+        if (status.HasValue)
+        {
+            var label = status.Value switch
+            {
+                TemporaryExitStatus.Lunch => "Comida",
+                TemporaryExitStatus.ApprovedPaid => "Permiso con goce",
+                TemporaryExitStatus.ApprovedUnpaid => "Permiso sin goce",
+                TemporaryExitStatus.Dismissed => "Error de checada",
+                _ => status.Value.ToString()
+            };
+            note = await ReasonDialog.AskAsync(
+                DialogService,
+                $"Clasificar como {label}",
+                $"{item.EmployeeName}: salida temporal de {exit.ExitTime:HH:mm} a {exit.ReturnTime:HH:mm} ({exit.Minutes} min) el {item.Date:dd/MM/yyyy}.");
+            if (note == null) return;
+        }
+
         var result = await Mediator.Send(new ClassifyTemporaryExitCommand(
             item.EmployeeId, DateOnly.FromDateTime(item.Date), exit.ExitRecordId, status,
-            status == null ? null : "Clasificado desde el reporte de asistencia",
+            note,
             ExpectedRevision: item.AdjustmentRevision));
         await ShowDecisionAsync(result);
     }

@@ -94,14 +94,20 @@ public class PostgresExternalLogSyncTests : IClassFixture<PostgresTestDatabaseFi
         if (!_fixture.IsAvailable) return;
         await ResetAsync();
 
-        // Una redescarga anterior a esta corrección dejó la misma checada dos veces con distinto id.
-        await SeedLocalAsync(Log("123", Eight), Log("123", Eight), Log("123", Eight.AddHours(9)));
+        // Otra sucursal o envío previo ya subió la misma checada con otro id; localmente el índice único evita duplicados en la misma tabla.
+        await using (var preContext = _fixture.CreateDbContext())
+        {
+            var pre = await Transfer(preContext).TransferLogAsync("B01", "123", Eight, 1, 0, "SN1", Guid.NewGuid());
+            pre.IsSuccess.Should().BeTrue();
+        }
+
+        await SeedLocalAsync(Log("123", Eight), Log("123", Eight.AddHours(9)));
 
         await using var context = _fixture.CreateDbContext();
         var result = await Transfer(context).RetryPendingTransfersAsync();
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(3);
+        result.Value.Should().Be(2);
         (await ScalarAsync("SELECT COUNT(*) FROM external_attendance_logs")).Should().Be(2);
 
         await using var check = _fixture.CreateDbContext();

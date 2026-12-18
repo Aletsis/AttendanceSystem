@@ -251,6 +251,8 @@ public class AttendanceLogsAndReportCoverageTests : BlazorTestBase
         await cut.InvokeAsync(() => InvokePrivateAsync(cut.Instance, "SetDayOvertime", reportRows[1], false, (int?)null));
 
         // ClassifyTemporaryExit
+        _dialogMock.Setup(d => d.ShowAsync<ReasonDialog>(It.IsAny<string>(), It.IsAny<DialogParameters>(), It.IsAny<DialogOptions>()))
+            .ReturnsAsync(MockDialogRef(DialogResult.Ok("Cita médica")));
         MediatorMock.Setup(m => m.Send(It.IsAny<ClassifyTemporaryExitCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<AttendanceDecisionOutcome>.Success(new AttendanceDecisionOutcome(2, false, "Guardado")));
         await cut.InvokeAsync(() => InvokePrivateAsync(cut.Instance, "ClassifyTemporaryExit", reportRows[0], reportRows[0].TemporaryExits[0], (TemporaryExitStatus?)TemporaryExitStatus.ApprovedPaid));
