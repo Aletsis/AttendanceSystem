@@ -1,5 +1,8 @@
 using AttendanceSystem.Application.Common;
 using AttendanceSystem.Application.Abstractions;
+using AttendanceSystem.Application.Features.Attendance.Commands.ProcessDailyAttendance;
+using AttendanceSystem.Application.Features.Attendance.PeriodClosure;
+using AttendanceSystem.Domain.Services;
 using AttendanceSystem.Domain.Aggregates.EmployeeAggregate;
 using AttendanceSystem.Domain.Repositories;
 using AttendanceSystem.Domain.ValueObjects;
@@ -59,6 +62,8 @@ public sealed class UpdateEmployeeCommandHandler : IRequestHandler<UpdateEmploye
     private readonly IRotationPatternRepository? _patternRepository;
     private readonly ILogger<UpdateEmployeeCommandHandler> _logger;
     private readonly IPermissionService? _permissions;
+    private readonly ISender? _sender;
+    private readonly PeriodClosureService? _closures;
 
     public UpdateEmployeeCommandHandler(
         IEmployeeRepository employeeRepository,
@@ -73,9 +78,13 @@ public sealed class UpdateEmployeeCommandHandler : IRequestHandler<UpdateEmploye
         IShiftRosterRepository rosterRepository,
         ILogger<UpdateEmployeeCommandHandler> logger,
         IRotationPatternRepository? patternRepository = null,
-        IPermissionService? permissions = null)
+        IPermissionService? permissions = null,
+        ISender? sender = null,
+        PeriodClosureService? closures = null)
     {
         _permissions = permissions;
+        _sender = sender;
+        _closures = closures;
         _patternRepository = patternRepository;
         _rosterRepository = rosterRepository;
         _lockService = lockService;
@@ -222,7 +231,42 @@ public sealed class UpdateEmployeeCommandHandler : IRequestHandler<UpdateEmploye
             }, cancellationToken);
 
             if (saved.IsFailure) return Result<EmployeeDto>.Failure(saved.Error);
-            if (recalculateFrom.HasValue) _wakeup.Signal();
+
+            // Recálculo inmediato desde la fecha de vigencia del cambio (respetando periodos cerrados);
+            // la solicitud durable ya guardada queda como respaldo ante fallos transitorios.
+            if (recalculateFrom is { } fromDate && fromDate.Date <= DateTime.Today)
+            {
+                var immediateDone = false;
+                if (_sender != null)
+                {
+                    try
+                    {
+                        var openRange = _closures != null
+                            ? await _closures.OpenRangeAsync(fromDate.Date, DateTime.Today, cancellationToken)
+                            : (Start: fromDate.Date, End: DateTime.Today);
+
+                        if (openRange is { } range)
+                        {
+                            foreach (var (sliceStart, sliceEnd) in DateRangePolicy.Slices(range.Start, range.End, DateRangePolicy.MaxRecalculationDays))
+                            {
+                                await _sender.Send(new ProcessDailyAttendanceCommand(sliceStart, sliceEnd, EmployeeId: employee.Id), cancellationToken);
+                            }
+                        }
+                        immediateDone = true;
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _logger.LogWarning(ex,
+                            "No se pudo completar el recálculo inmediato del empleado {EmployeeId} desde {From:yyyy-MM-dd}; la solicitud durable lo reintentará.",
+                            employee.Id.Value, fromDate);
+                    }
+                }
+
+                if (!immediateDone)
+                {
+                    _wakeup.Signal();
+                }
+            }
 
             var effectiveRestDays = employee.GetEffectiveRestDays();
 
