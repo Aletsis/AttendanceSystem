@@ -255,8 +255,15 @@ public sealed class Employee : AggregateRoot<EmployeeId>
             recalculateFrom = recalculateFrom is { } r && r < from ? r : from;
         }
 
-        RestDays = newRestDays;
-        RestDay = newRestDays.Count > 0 ? newRestDays[0] : null;
+        // Sincronizar las propiedades "vigentes hoy" con la asignación efectiva en la fecha actual:
+        // un cambio fechado a futuro (o retroactivo previo a otra vigencia más reciente) no debe
+        // sobrescribir el horario/sucursal/descansos vigentes hoy ni adelantarse al editar otros datos.
+        var effectiveToday = EffectiveAssignment(DateTime.Today);
+        var currentRestDays = effectiveToday?.RestDays != null
+            ? new List<WeekDay>(effectiveToday.RestDays)
+            : newRestDays;
+        RestDays = currentRestDays;
+        RestDay = currentRestDays.Count > 0 ? currentRestDays[0] : null;
 
         FirstName = firstName;
         LastName = lastName;
@@ -265,11 +272,11 @@ public sealed class Employee : AggregateRoot<EmployeeId>
         HireDate = hireDate;
         Gender = gender;
         RefreshStatus(DateTime.Today);
-        BranchId = branchId;
+        BranchId = effectiveToday?.BranchId ?? branchId;
         DepartmentId = departmentId;
         PositionId = positionId;
-        ShiftType = shiftType;
-        ScheduleId = scheduleId;
+        ShiftType = effectiveToday != null ? effectiveToday.ShiftType : shiftType;
+        ScheduleId = effectiveToday != null ? effectiveToday.ScheduleId : scheduleId;
         OvertimeAuthorized = overtimeAuthorized;
         // Caso 12: sin extras autorizadas no hay redondeo, topes ni extras antes de la entrada; RH decide por día.
         OvertimeCalculationMethod = newMethod;
