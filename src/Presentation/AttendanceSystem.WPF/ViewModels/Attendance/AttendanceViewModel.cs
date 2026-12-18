@@ -224,9 +224,26 @@ namespace AttendanceSystem.WPF.ViewModels.Attendance
 
         private async Task ClassifyExitAsync(AttendanceRowItem row, TemporaryExitDto exit, TemporaryExitStatus? status)
         {
+            string? note = null;
+            if (status.HasValue)
+            {
+                var label = status.Value switch
+                {
+                    TemporaryExitStatus.Lunch => "Comida",
+                    TemporaryExitStatus.ApprovedPaid => "Permiso con goce",
+                    TemporaryExitStatus.ApprovedUnpaid => "Permiso sin goce",
+                    TemporaryExitStatus.Dismissed => "Error de checada",
+                    _ => status.Value.ToString()
+                };
+                note = await _dialogService.AskReasonAsync(
+                    $"Clasificar como {label}",
+                    $"{row.Source.EmployeeName}: salida temporal de {exit.ExitTime:HH:mm} a {exit.ReturnTime:HH:mm} ({exit.Minutes} min) el {row.Source.Date:dd/MM/yyyy}.");
+                if (note == null) return;
+            }
+
             await ApplyDecisionAsync(() => _mediator.Send(new ClassifyTemporaryExitCommand(
                 row.Source.EmployeeId, DateOnly.FromDateTime(row.Source.Date), exit.ExitRecordId, status,
-                status == null ? null : "Clasificado desde la asistencia (escritorio)",
+                note,
                 ExpectedRevision: row.Source.AdjustmentRevision)));
         }
 

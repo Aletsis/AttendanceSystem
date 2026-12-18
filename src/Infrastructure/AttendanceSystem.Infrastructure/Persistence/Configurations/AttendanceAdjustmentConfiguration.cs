@@ -95,6 +95,22 @@ public class AttendanceAdjustmentConfiguration : IEntityTypeConfiguration<Attend
                     map => new Dictionary<Guid, TemporaryExitStatus>(map)))
             .IsRequired();
 
+        // Motivo de RH por salida temporal, como JSON {marcaje de salida: motivo}.
+        builder.Property(x => x.ExitNotes)
+            .HasColumnType("text")
+            .HasDefaultValueSql("'{}'")
+            .HasConversion(
+                map => System.Text.Json.JsonSerializer.Serialize(map, (System.Text.Json.JsonSerializerOptions?)null),
+                json => string.IsNullOrEmpty(json)
+                    ? new Dictionary<Guid, string>()
+                    : System.Text.Json.JsonSerializer.Deserialize<Dictionary<Guid, string>>(json, (System.Text.Json.JsonSerializerOptions?)null)
+                      ?? new Dictionary<Guid, string>(),
+                new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<Dictionary<Guid, string>>(
+                    (a, b) => a != null && b != null && a.Count == b.Count && !a.Except(b).Any(),
+                    map => map.Aggregate(0, (hash, entry) => HashCode.Combine(hash, entry.Key, entry.Value)),
+                    map => new Dictionary<Guid, string>(map)))
+            .IsRequired();
+
         builder.PrimitiveCollection(x => x.ExcludedPunches).IsRequired();
 
         builder.Property(x => x.Reason)

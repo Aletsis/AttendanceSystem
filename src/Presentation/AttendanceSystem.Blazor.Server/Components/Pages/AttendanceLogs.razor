@@ -174,32 +174,35 @@
                         <MudMenuItem OnClick="@(() => AssignLog(context.Item, "None"))">Desasignar (dejar vacío)</MudMenuItem>
                         <MudMenuItem OnClick="@(() => AssignLog(context.Item, "Restaurar"))">Restaurar cálculo automático</MudMenuItem>
 
-                        <MudDivider Class="my-1" />
-
-                        @* Clasificación de salidas temporales e intermedias por RH (Caso 11) *@
-                        <MudMenuItem Icon="@Icons.Material.Filled.Restaurant"
-                                     OnClick="@(() => ClassifyTemporaryExit(context.Item, TemporaryExitStatus.Lunch))">
-                            Clasificar como Comida
-                        </MudMenuItem>
-                        <MudMenuItem Icon="@Icons.Material.Filled.CheckCircle"
-                                     OnClick="@(() => ClassifyTemporaryExit(context.Item, TemporaryExitStatus.ApprovedPaid))">
-                            Clasificar como Permiso con goce
-                        </MudMenuItem>
-                        <MudMenuItem Icon="@Icons.Material.Filled.RemoveCircle"
-                                     OnClick="@(() => ClassifyTemporaryExit(context.Item, TemporaryExitStatus.ApprovedUnpaid))">
-                            Clasificar como Permiso sin goce
-                        </MudMenuItem>
-                        <MudMenuItem Icon="@Icons.Material.Filled.Cancel"
-                                     OnClick="@(() => ClassifyTemporaryExit(context.Item, TemporaryExitStatus.Dismissed))">
-                            Clasificar como Error de checada
-                        </MudMenuItem>
-
-                        @if (context.Item.IsTemporaryExit && context.Item.TemporaryExitStatus != (context.Item.IsAutomaticLunch ? TemporaryExitStatus.Lunch : TemporaryExitStatus.Pending))
+                        @if (context.Item.IsTemporaryExit)
                         {
-                            <MudMenuItem Icon="@Icons.Material.Filled.Undo"
-                                         OnClick="@(() => ClassifyTemporaryExit(context.Item, null))">
-                                Quitar clasificación (Restaurar)
+                            <MudDivider Class="my-1" />
+
+                            @* Clasificación de salidas temporales e intermedias por RH (Caso 11): solo en el marcaje de salida *@
+                            <MudMenuItem Icon="@Icons.Material.Filled.Restaurant"
+                                         OnClick="@(() => ClassifyTemporaryExit(context.Item, TemporaryExitStatus.Lunch))">
+                                Clasificar como Comida
                             </MudMenuItem>
+                            <MudMenuItem Icon="@Icons.Material.Filled.CheckCircle"
+                                         OnClick="@(() => ClassifyTemporaryExit(context.Item, TemporaryExitStatus.ApprovedPaid))">
+                                Clasificar como Permiso con goce
+                            </MudMenuItem>
+                            <MudMenuItem Icon="@Icons.Material.Filled.RemoveCircle"
+                                         OnClick="@(() => ClassifyTemporaryExit(context.Item, TemporaryExitStatus.ApprovedUnpaid))">
+                                Clasificar como Permiso sin goce
+                            </MudMenuItem>
+                            <MudMenuItem Icon="@Icons.Material.Filled.Cancel"
+                                         OnClick="@(() => ClassifyTemporaryExit(context.Item, TemporaryExitStatus.Dismissed))">
+                                Clasificar como Error de checada
+                            </MudMenuItem>
+
+                            @if (context.Item.TemporaryExitStatus != (context.Item.IsAutomaticLunch ? TemporaryExitStatus.Lunch : TemporaryExitStatus.Pending))
+                            {
+                                <MudMenuItem Icon="@Icons.Material.Filled.Undo"
+                                             OnClick="@(() => ClassifyTemporaryExit(context.Item, null))">
+                                    Quitar clasificación (Restaurar)
+                                </MudMenuItem>
+                            }
                         }
 
                         @if (_canViewHistory)

@@ -67,6 +67,7 @@ public class GetAttendanceLogsQueryHandler : IRequestHandler<GetAttendanceLogsQu
         // Revisiones y notas de ajustes de RH (concurrencia y auditoría)
         Dictionary<(EmployeeId, DateTime), int>? revisions = null;
         Dictionary<(EmployeeId, DateTime), string?>? adjustmentNotes = null;
+        Dictionary<(EmployeeId, DateTime, Guid), string>? adjustmentExitNotes = null;
         if (_adjustmentRepository != null)
         {
             var adjustments = await _adjustmentRepository.GetByDateRangeAsync(
@@ -81,6 +82,17 @@ public class GetAttendanceLogsQueryHandler : IRequestHandler<GetAttendanceLogsQu
             adjustmentNotes = adjustments
                 .GroupBy(a => (a.EmployeeId, a.Date.Date))
                 .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.UpdatedAt).FirstOrDefault()?.TemporaryExitNote);
+            adjustmentExitNotes = new Dictionary<(EmployeeId, DateTime, Guid), string>();
+            foreach (var adj in adjustments)
+            {
+                foreach (var kv in adj.ExitNotes)
+                {
+                    if (!string.IsNullOrWhiteSpace(kv.Value))
+                    {
+                        adjustmentExitNotes[(adj.EmployeeId, adj.Date.Date, kv.Key)] = kv.Value;
+                    }
+                }
+            }
         }
 
         // 4. Mapear tipos de entrada e información de turno por ID de registro
@@ -108,13 +120,21 @@ public class GetAttendanceLogsQueryHandler : IRequestHandler<GetAttendanceLogsQu
 
             // Caso 11: Salidas temporales y comidas detectadas en la jornada
             var dayRev = revisions != null && revisions.TryGetValue((da.EmployeeId, da.Date.Date), out var rRev) ? rRev : (int?)null;
-            var note = da.TemporaryExitNote ?? (adjustmentNotes != null && adjustmentNotes.TryGetValue((da.EmployeeId, da.Date.Date), out var aNote) ? aNote : null);
+            var legacyDayNote = da.TemporaryExitNote ?? (adjustmentNotes != null && adjustmentNotes.TryGetValue((da.EmployeeId, da.Date.Date), out var aNote) ? aNote : null);
+            var hasPerExitNotes = da.TemporaryExits.Any(e => !string.IsNullOrWhiteSpace(e.Note)) ||
+                                  (adjustmentExitNotes != null && da.TemporaryExits.Any(e => adjustmentExitNotes.ContainsKey((da.EmployeeId, da.Date.Date, e.ExitRecordId))));
 
             foreach (var exit in da.TemporaryExits)
             {
+                string? exitNote = !string.IsNullOrWhiteSpace(exit.Note)
+                    ? exit.Note
+                    : adjustmentExitNotes != null && adjustmentExitNotes.TryGetValue((da.EmployeeId, da.Date.Date, exit.ExitRecordId), out var aExitNote)
+                        ? aExitNote
+                        : (!hasPerExitNotes && exit.Status != exit.AutomaticStatus ? legacyDayNote : null);
+
                 var exitRecId = AttendanceRecordId.From(exit.ExitRecordId);
-                tempExitMap[exitRecId] = (exit.Status, exit.Minutes, exit.ReturnTime, exit.IsAutomaticLunch, da.Date, note, dayRev);
-                returnExitMap[(da.EmployeeId, exit.ReturnTime)] = (exit.Status, exit.Minutes, exit.ReturnTime, exit.IsAutomaticLunch, da.Date, note, dayRev);
+                tempExitMap[exitRecId] = (exit.Status, exit.Minutes, exit.ReturnTime, exit.IsAutomaticLunch, da.Date, exitNote, dayRev);
+                returnExitMap[(da.EmployeeId, exit.ReturnTime)] = (exit.Status, exit.Minutes, exit.ReturnTime, exit.IsAutomaticLunch, da.Date, exitNote, dayRev);
             }
         }
 

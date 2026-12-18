@@ -57,6 +57,7 @@ public sealed record AttendanceReportViewDto
     public int TemporaryExitMinutes { get; init; }
     /// <summary>Resumen: 0=Pending, 1=ApprovedPaid, 2=ApprovedUnpaid, 3=Dismissed (pendiente si alguna salida lo está).</summary>
     public int TemporaryExitStatus { get; init; }
+    public string? TemporaryExitNote { get; init; }
     /// <summary>Caso 11: cada salida (incluidas las comidas) para clasificarla por separado.</summary>
     public IReadOnlyList<TemporaryExitDto> TemporaryExits { get; init; } = Array.Empty<TemporaryExitDto>();
     /// <summary>Notas de la jornada tal como las define <c>DailyAttendance.Notes</c>.</summary>
@@ -80,5 +81,5 @@ public sealed record AttendanceReportViewDto
     public int RoundedOvertimeMinutes => Math.Max(0, OvertimeMinutes);
 }
 
-/// <summary>Una salida de la jornada (hora civil) con su clasificación (caso 11).</summary>
-public sealed record TemporaryExitDto(Guid ExitRecordId, DateTime ExitTime, DateTime ReturnTime, int Minutes, TemporaryExitStatus Status, bool IsAutomaticLunch);
+/// <summary>Una salida de la jornada (hora civil) con su clasificación y motivo opcional (caso 11).</summary>
+public sealed record TemporaryExitDto(Guid ExitRecordId, DateTime ExitTime, DateTime ReturnTime, int Minutes, TemporaryExitStatus Status, bool IsAutomaticLunch, string? Note = null);

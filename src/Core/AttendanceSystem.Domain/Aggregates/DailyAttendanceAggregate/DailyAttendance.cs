@@ -670,10 +670,9 @@ public sealed class DailyAttendance : AggregateRoot<DailyAttendanceId>
     /// </summary>
     private void ApplyExitClassifications(AttendanceAdjustment adjustment)
     {
-        if (!string.IsNullOrWhiteSpace(adjustment.TemporaryExitNote))
-        {
-            TemporaryExitNote = adjustment.TemporaryExitNote;
-        }
+        TemporaryExitNote = string.IsNullOrWhiteSpace(adjustment.TemporaryExitNote)
+            ? null
+            : adjustment.TemporaryExitNote;
 
         if (TemporaryExitsData == null)
         {
@@ -692,7 +691,26 @@ public sealed class DailyAttendance : AggregateRoot<DailyAttendanceId>
             if (adjustment.ExitClassifications.TryGetValue(exit.ExitRecordId, out var decided)) status = decided;
             else if (exit.IsAutomaticLunch && adjustment.LunchExcessForgiven) status = TemporaryExitStatus.ApprovedPaid;
             else if (!exit.IsAutomaticLunch && adjustment.TemporaryExitStatus is { } legacy) status = legacy;
-            return exit with { Status = status };
+
+            string? note = null;
+            if (adjustment.ExitNotes.TryGetValue(exit.ExitRecordId, out var exitNote) && !string.IsNullOrWhiteSpace(exitNote))
+            {
+                note = exitNote;
+            }
+            else if (adjustment.ExitClassifications.ContainsKey(exit.ExitRecordId) &&
+                     adjustment.ExitNotes.Count == 0 &&
+                     !string.IsNullOrWhiteSpace(adjustment.TemporaryExitNote))
+            {
+                note = adjustment.TemporaryExitNote;
+            }
+            else if (!exit.IsAutomaticLunch &&
+                     adjustment.TemporaryExitStatus is not null &&
+                     !string.IsNullOrWhiteSpace(adjustment.TemporaryExitNote))
+            {
+                note = adjustment.TemporaryExitNote;
+            }
+
+            return exit with { Status = status, Note = note };
         }).ToList();
         SetExits(exits);
     }

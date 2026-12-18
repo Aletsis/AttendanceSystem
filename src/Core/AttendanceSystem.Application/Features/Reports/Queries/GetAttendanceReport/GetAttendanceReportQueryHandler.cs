@@ -158,12 +158,13 @@ public class GetAttendanceReportQueryHandler : IRequestHandler<GetAttendanceRepo
                     HasTemporaryExits = att.HasTemporaryExits,
                     TemporaryExitMinutes = att.TemporaryExitMinutes,
                     TemporaryExitStatus = (int)att.TemporaryExitStatus,
+                    TemporaryExitNote = att.TemporaryExitNote,
                     Notes = att.Notes,
                     AttendanceNote = att.AttendanceNote,
                     LunchMinutesTaken = att.LunchMinutesTaken,
                     LunchDeductibleMinutes = att.LunchExcessMinutes,
                     TemporaryExits = att.TemporaryExits
-                        .Select(e => new TemporaryExitDto(e.ExitRecordId, e.ExitTime, e.ReturnTime, e.Minutes, e.Status, e.IsAutomaticLunch))
+                        .Select(e => new TemporaryExitDto(e.ExitRecordId, e.ExitTime, e.ReturnTime, e.Minutes, e.Status, e.IsAutomaticLunch, e.Note))
                         .ToList(),
                     TotalWorkedMinutes = att.TotalWorkedMinutes,
                     PunchTrackingMode = att.PunchTrackingMode,
